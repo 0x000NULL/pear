@@ -39,6 +39,11 @@ pub struct Gpu3d {
     pub frame: Vec<u32>,
     /// The low half of a 16-bit write to a command port, waiting for the high half.
     half: u16,
+    /// The texture regions as the renderer reads them, taken at each render (buffers reused).
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    tex: Vec<u8>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    tpal: Vec<u8>,
 }
 
 impl Default for Gpu3d {
@@ -55,6 +60,8 @@ impl Default for Gpu3d {
             render_bits: 0,
             frame: vec![0; W * H],
             half: 0,
+            tex: Vec::new(),
+            tpal: Vec::new(),
         }
     }
 }
@@ -161,7 +168,10 @@ impl Gpu3d {
 
     /// Line 214: draw the swapped polygons.
     pub fn render(&mut self, vram: &crate::vram::Vram, io: &crate::io::Io) {
-        let mut r = render::Renderer::new(vram, io, &mut self.frame, self.render_bits & 2 != 0);
+        use crate::vram::Region;
+        vram.snapshot(Region::TexImage, &mut self.tex);
+        vram.snapshot(Region::TexPalette, &mut self.tpal);
+        let mut r = render::Renderer::new(&self.tex, &self.tpal, io, &mut self.frame, self.render_bits & 2 != 0);
         r.clear();
         r.draw(&self.render_polys, self.render_bits & 1 != 0);
     }

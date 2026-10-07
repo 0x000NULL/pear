@@ -19,7 +19,6 @@ fn six(c: u32) -> u32 {
     super::geometry::six(c) as u32
 }
 use crate::io::Io;
-use crate::vram::{Region, Vram};
 
 pub const W: usize = 256;
 pub const H: usize = 192;
@@ -41,7 +40,9 @@ const ATTR_TRANSLUCENT: u32 = 1 << 6;
 const ATTR_STENCIL: u32 = 1 << 15;
 
 pub struct Renderer<'a> {
-    vram: &'a Vram,
+    /// Snapshots of the texture image (512K) and texture palette (96K) regions (Vram::snapshot).
+    tex: &'a [u8],
+    tpal: &'a [u8],
     io: &'a Io,
     pub color: &'a mut [u32],
     depth: Vec<u32>,
@@ -82,9 +83,10 @@ impl Interp {
 }
 
 impl<'a> Renderer<'a> {
-    pub fn new(vram: &'a Vram, io: &'a Io, color: &'a mut [u32], wbuffer: bool) -> Self {
+    pub fn new(tex: &'a [u8], tpal: &'a [u8], io: &'a Io, color: &'a mut [u32], wbuffer: bool) -> Self {
         Renderer {
-            vram,
+            tex,
+            tpal,
             io,
             color,
             depth: vec![0; W * H],
@@ -109,8 +111,8 @@ impl<'a> Renderer<'a> {
             for y in 0..H {
                 for x in 0..W {
                     let o = (((y + oy) & 0xFF) * 256 + ((x + ox) & 0xFF)) * 2;
-                    let c = self.vram.read16(Region::TexImage, 0x4_0000 + o) as u32;
-                    let d = self.vram.read16(Region::TexImage, 0x6_0000 + o) as u32;
+                    let c = self.tex16(0x4_0000 + o) as u32;
+                    let d = self.tex16(0x6_0000 + o) as u32;
                     let i = y * W + x;
                     self.color[i] = pack([six(c), six(c >> 5), six(c >> 10)], if c & 0x8000 != 0 { 31 } else { 0 });
                     self.depth[i] = expand(d);
@@ -322,8 +324,14 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn tex16(&self, addr: usize) -> u16 {
+        let o = addr & 0x7_FFFE;
+        u16::from_le_bytes([self.tex[o], self.tex[o + 1]])
+    }
+
     fn pal(&self, addr: usize) -> [u32; 3] {
-        let c = self.vram.read16(Region::TexPalette, addr) as u32;
+        let o = (addr & !1) % self.tpal.len();
+        let c = u16::from_le_bytes([self.tpal[o], self.tpal[o + 1]]) as u32;
         [six(c), six(c >> 5), six(c >> 10)]
     }
 
@@ -350,7 +358,7 @@ impl<'a> Renderer<'a> {
         };
         let (s, t) = (coord(0) as usize, coord(1) as usize);
         let idx = t * size[0] as usize + s;
-        let byte = |o: usize| self.vram.read8(Region::TexImage, (base + o) & 0x7_FFFF) as usize;
+        let byte = |o: usize| self.tex[(base + o) & 0x7_FFFF] as usize;
         let transparent0 = tex & (1 << 29) != 0;
         let pal16 = p.pltt as usize * 16;
         let palette = |i: usize, base: usize| -> Option<([u32; 3], u32)> {
@@ -372,11 +380,11 @@ impl<'a> Renderer<'a> {
             5 => {
                 let block = (t / 4) * (size[0] as usize / 4) + s / 4;
                 let addr = (base + block * 4) & 0x7_FFFF;
-                let word = self.vram.read16(Region::TexImage, addr) as u32 | (self.vram.read16(Region::TexImage, addr + 2) as u32) << 16;
+                let word = self.tex16(addr) as u32 | (self.tex16(addr + 2) as u32) << 16;
                 let texel = (word >> ((t & 3) * 8 + (s & 3) * 2)) & 3;
                 let slot = addr / 0x2_0000;
                 let pi_addr = 0x2_0000 + (addr & 0x1_FFFF) / 2 + if slot == 2 { 0x1_0000 } else { 0 };
-                let pi = self.vram.read16(Region::TexImage, pi_addr) as usize;
+                let pi = self.tex16(pi_addr) as usize;
                 let pbase = pal16 + (pi & 0x3FFF) * 4;
                 let c = |k: usize| self.pal(pbase + k * 2);
                 let mixc = |a: [u32; 3], b: [u32; 3], wa: u32, wb: u32| std::array::from_fn(|k| (a[k] * wa + b[k] * wb) / (wa + wb));
@@ -396,7 +404,7 @@ impl<'a> Renderer<'a> {
                 Some((self.pal(pal16 + (b & 7) * 2), (b >> 3) as u32))
             }
             _ => {
-                let c = self.vram.read16(Region::TexImage, (base + idx * 2) & 0x7_FFFF) as u32;
+                let c = self.tex16((base + idx * 2) & 0x7_FFFF) as u32;
                 Some(([six(c), six(c >> 5), six(c >> 10)], if c & 0x8000 != 0 { 31 } else { 0 }))
             }
         }

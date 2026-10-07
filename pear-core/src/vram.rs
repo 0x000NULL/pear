@@ -239,6 +239,30 @@ impl Vram {
         }
     }
 
+    /// The whole of `region` as it reads (unmapped pages 0, overlapping banks ORed), page by page
+    /// into `dst` (resized to the region's size). The 3D renderer reads textures from it.
+    pub fn snapshot(&self, region: Region, dst: &mut Vec<u8>) {
+        let table = &self.tables[Self::index(region)];
+        dst.resize(table.len() * PAGE, 0);
+        for (pi, (p, out)) in table.iter().zip(dst.chunks_exact_mut(PAGE)).enumerate() {
+            if let Some(d) = p.direct {
+                out.copy_from_slice(&self.data[d..d + PAGE]);
+                continue;
+            }
+            out.fill(0);
+            let mut mask = p.mask;
+            while mask != 0 {
+                let b = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                let start = self.mapping[b].map_or(0, |m| m.page);
+                let o = BANKS[b].0 + ((pi - start) * PAGE) % BANKS[b].1;
+                for (x, y) in out.iter_mut().zip(&self.data[o..o + PAGE]) {
+                    *x |= y;
+                }
+            }
+        }
+    }
+
     /// Whether anything is mapped at `offset` in `region`.
     pub fn mapped(&self, region: Region, offset: usize) -> bool {
         let table = &self.tables[Self::index(region)];
