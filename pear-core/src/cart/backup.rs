@@ -12,6 +12,10 @@
 //! page write), DBh/D8h erase a FLASH page/sector to FFh.
 //!
 //! Source: GBATEK "DS Cartridge Backup" (commands, status register, detection in emulators).
+//!
+//! The size is settled once: by the first read command (reads measure the width reliably) or by
+//! the host restoring a save of a standard size ([`Backup::fix`]). After that the memory never
+//! grows or shrinks, so a host can size its save file once ([`Backup::size`]).
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum State {
@@ -40,6 +44,8 @@ pub struct Backup {
     state: State,
     wel: bool,
     status_wp: u8,
+    /// Sized by the host from a save file ([`Backup::fix`]).
+    fixed: bool,
 }
 
 impl Default for Backup {
@@ -52,6 +58,7 @@ impl Default for Backup {
             state: State::Idle,
             wel: false,
             status_wp: 0,
+            fixed: false,
         }
     }
 }
@@ -66,10 +73,39 @@ fn size_for(addr_bytes: u8) -> usize {
     }
 }
 
+/// The save sizes a host may restore: 0.5K EEPROM; 8K, 64K EEPROM and 32K FRAM; 128K EEPROM;
+/// 256K-1M and 8M FLASH.
+pub const STANDARD_SIZES: [usize; 9] = [0x200, 0x2000, 0x8000, 0x1_0000, 0x2_0000, 0x4_0000, 0x8_0000, 0x10_0000, 0x80_0000];
+
 impl Backup {
-    /// Load a save image (its size fixes the memory size).
-    pub fn load(&mut self, data: Vec<u8>) {
-        self.data = data;
+    /// Restore a save file: a [`STANDARD_SIZES`] image fixes the chip at that size (and its
+    /// address width: 1 byte for 0.5K, 2 up to 64K, 3 above). Any other length is refused and
+    /// the chip stays unsized.
+    pub fn fix(&mut self, data: &[u8]) -> bool {
+        if !STANDARD_SIZES.contains(&data.len()) {
+            return false;
+        }
+        let width = match data.len() {
+            0x200 => 1,
+            n if n <= 0x1_0000 => 2,
+            _ => 3,
+        };
+        self.data = data.to_vec();
+        self.addr_bytes = width;
+        self.read_width = width;
+        self.fixed = true;
+        self.dirty = false;
+        true
+    }
+
+    /// Whether the size is settled (see the module docs).
+    pub fn sized(&self) -> bool {
+        self.fixed || self.read_width != 0
+    }
+
+    /// The save's size once settled, else 0. Never changes after it is first nonzero.
+    pub fn size(&self) -> usize {
+        if self.sized() { self.data.len() } else { 0 }
     }
 
     /// Chip select released. FLASH erase commands end here: they have no data phase.
@@ -99,6 +135,9 @@ impl Backup {
 
     fn ensure(&mut self, addr_bytes: u8) {
         self.addr_bytes = addr_bytes;
+        if self.sized() && !self.data.is_empty() {
+            return;
+        }
         let want = size_for(addr_bytes);
         if self.data.len() < want {
             self.data.resize(want, 0xFF);
@@ -250,5 +289,34 @@ mod tests {
         // DB has no data phase: the address comes from the same PC, then chip select drops.
         session(&mut b, &[0xDB, 0x01, 0x02, 0x00], &[]);
         assert_eq!(b.data[0x10203], 0xFF);
+    }
+
+    #[test]
+    fn the_size_settles_once() {
+        let mut b = Backup::default();
+        session(&mut b, &[0x06], &[]);
+        session(&mut b, &[0x02, 0x00, 0x10], &[1]); // a write alone does not settle it
+        assert_eq!(b.size(), 0);
+        session(&mut b, &[0x03, 0x00, 0x10], &[0]);
+        assert_eq!(b.size(), 0x1_0000);
+        session(&mut b, &[0x03, 0x00, 0x00, 0x10], &[0]); // a later 3-byte read: no growth
+        assert_eq!(b.size(), 0x1_0000);
+    }
+
+    #[test]
+    fn a_restored_save_fixes_size_and_width() {
+        let mut b = Backup::default();
+        assert!(!b.fix(&[0; 1000]), "non-standard");
+        assert_eq!(b.size(), 0);
+        let mut img = vec![0xFF; 0x8_0000];
+        img[0x12345] = 0x77;
+        assert!(b.fix(&img));
+        assert_eq!(b.size(), 0x8_0000);
+        assert_eq!(session(&mut b, &[0x03, 0x01, 0x23, 0x45], &[0]), vec![0x77]);
+        session(&mut b, &[0x03, 0x00, 0x00], &[0]); // a misread width changes nothing
+        assert_eq!(b.size(), 0x8_0000);
+        let mut e = Backup::default();
+        assert!(e.fix(&[0x5A; 0x200]));
+        assert_eq!(session(&mut e, &[0x0B, 0x10], &[0]), vec![0x5A]);
     }
 }

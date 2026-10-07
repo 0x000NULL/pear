@@ -4,6 +4,8 @@
 //! `--headless --frames N [--dump-top a.png] [--dump-bottom b.png] rom.nds` runs without a
 //! window and prints the frame hash (`pear-test`'s); `--bench N` measures the core's speed.
 
+mod layout;
+
 use anyhow::{Result, bail};
 use clap::Parser;
 use pear_test::Screen;

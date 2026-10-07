@@ -12,3 +12,6 @@ crate-type = ["rlib"]
 
 [dependencies]
 pear-core = { path = "../pear-core", features = ["savestate"] }
+
+[dev-dependencies]
+pear-test = { path = "../pear-test" }

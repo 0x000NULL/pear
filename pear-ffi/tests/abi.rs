@@ -1,7 +1,257 @@
-//! CORE-ABI conformance for pear-ffi. Filled in with the surface (M4); for now the constants.
+//! CORE-ABI conformance for pear-ffi (v1.0 and v1.1 test lists, plus v1.2), through the C entry
+//! points the apps call. The ROM tests use Pear's own MIT test ROMs from `PEAR_TESTS_DIR/built`
+//! (freely redistributable, so the iOS and Android CIs vendor them) and skip when it is unset.
+
+use pear_ffi::*;
+use std::ptr::{null, null_mut};
+
+/// The apps' golden hash: FNV-1a 64 over the RGBA framebuffer bytes (simple in Swift and Kotlin).
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+struct Core(*mut FbCore);
+
+impl Drop for Core {
+    fn drop(&mut self) {
+        unsafe { fb_pear_destroy(self.0) };
+    }
+}
+
+impl Core {
+    fn open(rel: &str) -> Option<Core> {
+        let dir = pear_test::tests_dir()?;
+        let rom = std::fs::read(dir.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let mut st = FbStatus::ErrPanic;
+        let c = unsafe { fb_pear_create(rom.as_ptr(), rom.len(), null(), 0, &mut st) };
+        assert_eq!(st, FbStatus::Ok);
+        assert!(!c.is_null());
+        Some(Core(c))
+    }
+
+    fn frames(&self, n: u32) {
+        for _ in 0..n {
+            assert_eq!(unsafe { fb_pear_run_frame(self.0) }, FbStatus::Ok);
+        }
+    }
+
+    fn fb(&self) -> &[u8] {
+        let p = unsafe { fb_pear_framebuffer(self.0) };
+        unsafe { std::slice::from_raw_parts(p, FRAME_BYTES) }
+    }
+
+    fn nds(&self) -> &pear_core::Nds {
+        machine(unsafe { &*self.0 })
+    }
+}
+
+fn skip() {
+    eprintln!("PEAR_TESTS_DIR unset: skipping");
+}
+
+/// Find `magic` (4-byte aligned) in main RAM and return the u32 words that follow it.
+fn result_block(nds: &pear_core::Nds, magic: &[u8; 8], words: usize) -> Option<Vec<u32>> {
+    let ram = &nds.sys.mem.main;
+    (0..ram.len() - 8 - 4 * words).step_by(4).find(|&o| &ram[o..o + 8] == magic).map(|o| {
+        (0..words).map(|i| u32::from_le_bytes(ram[o + 8 + 4 * i..o + 12 + 4 * i].try_into().unwrap())).collect()
+    })
+}
 
 #[test]
-fn stacked_frame_is_256x384_rgba() {
-    assert_eq!(pear_ffi::FRAME_BYTES, 256 * 384 * 4);
-    assert_eq!(pear_ffi::ABI_MINOR, 2);
+fn versions_and_constants() {
+    assert_eq!(FRAME_BYTES, 256 * 384 * 4);
+    assert_eq!((fb_pear_abi_version(), fb_pear_abi_minor()), (1, 2));
+}
+
+#[test]
+fn null_safety() {
+    let n = null_mut::<FbCore>();
+    unsafe {
+        assert_eq!(fb_pear_info(n), FbInfo::default());
+        assert_eq!(fb_pear_display(n), FbDisplay::default());
+        assert_eq!(fb_pear_screens(n), FbScreens::default());
+        let (mut w, mut h) = (7, 7);
+        fb_pear_frame_size(n, &mut w, &mut h);
+        assert_eq!((w, h), (0, 0));
+        assert_eq!(fb_pear_reset(n), FbStatus::ErrArg);
+        assert_eq!(fb_pear_run_frame(n), FbStatus::ErrArg);
+        assert!(fb_pear_framebuffer(n).is_null());
+        let mut buf = [0i16; 8];
+        assert_eq!(fb_pear_audio_read(n, buf.as_mut_ptr(), 4), 0);
+        fb_pear_set_input(n, 0, 1);
+        fb_pear_set_touch(n, true, 1, 1);
+        fb_pear_set_lid(n, true);
+        assert_eq!(fb_pear_sram_size(n), 0);
+        let mut b = [0u8; 4];
+        assert_eq!(fb_pear_sram_read(n, b.as_mut_ptr(), 4), 0);
+        assert_eq!(fb_pear_sram_write(n, b.as_ptr(), 4), FbStatus::ErrArg);
+        assert!(!fb_pear_sram_dirty(n));
+        let (mut p, mut l) = (null_mut(), 0usize);
+        assert_eq!(fb_pear_state_save(n, &mut p, &mut l), FbStatus::ErrArg);
+        assert_eq!(fb_pear_state_load(n, b.as_ptr(), 4), FbStatus::ErrArg);
+        fb_pear_buffer_free(null_mut(), 0);
+        fb_pear_destroy(n);
+        let mut st = FbStatus::Ok;
+        assert!(fb_pear_create(null(), 0, null(), 0, &mut st).is_null());
+        assert_eq!(st, FbStatus::ErrArg);
+    }
+}
+
+#[test]
+fn garbage_rom_is_err_rom() {
+    let junk: [Vec<u8>; 3] = [vec![0u8; 16], vec![0xA5u8; 0x8000], (0..0x20000u32).map(|i| (i * 7) as u8).collect()];
+    for j in junk {
+        let mut st = FbStatus::Ok;
+        let c = unsafe { fb_pear_create(j.as_ptr(), j.len(), null(), 0, &mut st) };
+        assert!(c.is_null());
+        assert_eq!(st, FbStatus::ErrRom);
+    }
+}
+
+#[test]
+fn info_display_screens() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    let info = unsafe { fb_pear_info(c.0) };
+    assert_eq!(info, FbInfo { width: 256, height: 384, fps_num: 16_756_991, fps_den: 280_095, sample_rate: 48_000, ports: 1 });
+    let d = unsafe { fb_pear_display(c.0) };
+    assert_eq!(
+        d,
+        FbDisplay { base_width: 256, base_height: 384, max_width: 256, max_height: 384, tv_par_num: 1, tv_par_den: 1, flags: 0 }
+    );
+    let (mut w, mut h) = (0, 0);
+    unsafe { fb_pear_frame_size(c.0, &mut w, &mut h) };
+    assert_eq!((w, h), (256, 384));
+    let s = unsafe { fb_pear_screens(c.0) };
+    assert_eq!(s.count, 2);
+    let touch: Vec<_> = s.screen.iter().filter(|r| r.touch == 1).collect();
+    assert_eq!(touch, vec![&FbScreenRect { x: 0, y: 192, w: 256, h: 192, touch: 1 }]);
+}
+
+/// The golden the app CIs reuse: `hello.nds` (MIT) after 60 frames. Its two halves are the
+/// screens of pear-test's reviewed golden (tests/golden.toml "hello"), so this frame was
+/// reviewed; the FNV-1a hash is what Swift and Kotlin compare.
+#[test]
+fn golden_hello_frame() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    c.frames(60);
+    let fb = c.fb();
+    let px = fb.as_chunks::<4>().0;
+    assert!(px.iter().all(|p| p[3] == 255), "A = 255");
+    assert!(px.iter().any(|p| *p != px[0]), "not one colour");
+    use pear_test::Screen;
+    let nds = c.nds();
+    assert_eq!(format!("{:016x}", pear_test::screen_hash(nds, Screen::Top)), "8308536a87097731");
+    assert_eq!(format!("{:016x}", pear_test::screen_hash(nds, Screen::Bottom)), "e9bc45e233bab413");
+    for (i, p) in px.iter().enumerate() {
+        let c = if i < 256 * 192 { nds.top[i] } else { nds.bottom[i - 256 * 192] };
+        assert_eq!(*p, [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]);
+    }
+    assert_eq!(format!("{:016x}", fnv1a(fb)), "c3f6e2006a48abcd");
+}
+
+#[test]
+fn audio_is_48k_of_silence_per_emulated_second() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    let mut total = 0usize;
+    let mut buf = vec![0i16; 2 * 4096];
+    for _ in 0..60 {
+        c.frames(1);
+        let n = unsafe { fb_pear_audio_read(c.0, buf.as_mut_ptr(), 4096) };
+        assert!(buf[..2 * n].iter().all(|&s| s == 0));
+        total += n;
+    }
+    let want = 48_000.0 * 60.0 * 280_095.0 / 16_756_991.0;
+    assert!((total as f64 - want).abs() <= 1.0, "{total} vs {want:.1}");
+}
+
+/// Touch through the ABI: sysio counts the frames libnds saw the pen down and keeps the last
+/// position (libnds reads pixel + 1, see COMPAT "Touch screen calibration").
+#[test]
+fn touch_reaches_the_game_and_lifts() {
+    let Some(c) = Core::open("built/sysio.nds") else { return skip() };
+    c.frames(100);
+    unsafe { fb_pear_set_touch(c.0, true, 100, 50) };
+    c.frames(10);
+    unsafe { fb_pear_set_touch(c.0, false, 0, 0) };
+    c.frames(40);
+    let r = result_block(c.nds(), b"PEARSIO1", 24).expect("PEARSIO1");
+    assert_eq!(r[21], 10, "pen-down frames");
+    assert_eq!((r[22], r[23]), (101, 51));
+    // Off the screen while down lifts the pen.
+    unsafe { fb_pear_set_touch(c.0, true, 300, 50) };
+    c.frames(5);
+    assert_eq!(result_block(c.nds(), b"PEARSIO1", 24).unwrap()[21], 10);
+}
+
+#[test]
+fn lid_blacks_the_frame_and_sets_the_hinge() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    c.frames(30);
+    unsafe { fb_pear_set_lid(c.0, true) };
+    c.frames(2);
+    assert!(c.fb().as_chunks::<4>().0.iter().all(|p| *p == [0, 0, 0, 255]), "black with the lid shut");
+    assert!(c.nds().lid_closed());
+    let mut buf = vec![0i16; 2 * 4096];
+    assert!(unsafe { fb_pear_audio_read(c.0, buf.as_mut_ptr(), 4096) } > 0, "audio keeps its pace");
+    unsafe { fb_pear_set_lid(c.0, false) };
+    c.frames(2);
+    assert!(!c.nds().lid_closed());
+    assert!(c.fb().as_chunks::<4>().0.iter().any(|p| *p != [0, 0, 0, 255]));
+}
+
+/// Host inputs survive a reset; so do the save chip's contents and size.
+#[test]
+fn reset_keeps_host_inputs_and_the_save() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    let save: Vec<u8> = (0..0x2000).map(|i| i as u8).collect();
+    assert_eq!(unsafe { fb_pear_sram_write(c.0, save.as_ptr(), save.len()) }, FbStatus::Ok);
+    unsafe {
+        fb_pear_set_input(c.0, 0, 1 << 10); // X
+        fb_pear_set_touch(c.0, true, 12, 34);
+        fb_pear_set_lid(c.0, true);
+    }
+    c.frames(5);
+    assert_eq!(unsafe { fb_pear_reset(c.0) }, FbStatus::Ok);
+    let nds = c.nds();
+    assert_eq!(nds.sys.spi.touch, Some((12, 34)));
+    assert!(nds.lid_closed());
+    assert_eq!(nds.sys.extkeyin & 1, 0, "X held");
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, 0x2000);
+    let mut back = vec![0u8; 0x2000];
+    assert_eq!(unsafe { fb_pear_sram_read(c.0, back.as_mut_ptr(), back.len()) }, 0x2000);
+    assert_eq!(back, save);
+}
+
+#[test]
+fn sram_sizes() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, 0, "unsized until the game reads the chip");
+    let odd = vec![0u8; 1000];
+    assert_eq!(unsafe { fb_pear_sram_write(c.0, odd.as_ptr(), odd.len()) }, FbStatus::ErrArg);
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, 0, "a refused save leaves it unsized");
+    let save = vec![0x42u8; 0x200];
+    assert_eq!(unsafe { fb_pear_sram_write(c.0, save.as_ptr(), save.len()) }, FbStatus::Ok);
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, 0x200);
+    let other = vec![0u8; 0x2000];
+    assert_eq!(unsafe { fb_pear_sram_write(c.0, other.as_ptr(), other.len()) }, FbStatus::ErrSave);
+    assert!(!unsafe { fb_pear_sram_dirty(c.0) });
+}
+
+/// The cart test ROM's AUXSPI reads settle a size; it then stays put.
+#[test]
+fn a_game_settles_the_size_once() {
+    let Some(c) = Core::open("built/cart.nds") else { return skip() };
+    c.frames(30);
+    let size = unsafe { fb_pear_sram_size(c.0) };
+    c.frames(30);
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, size);
+}
+
+#[test]
+fn states_arrive_in_m5() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    let (mut p, mut l) = (null_mut(), 0usize);
+    assert_eq!(unsafe { fb_pear_state_save(c.0, &mut p, &mut l) }, FbStatus::ErrState);
+    let junk = [1u8; 64];
+    assert_eq!(unsafe { fb_pear_state_load(c.0, junk.as_ptr(), junk.len()) }, FbStatus::ErrState);
 }

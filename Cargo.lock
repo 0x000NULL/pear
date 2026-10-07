@@ -1144,6 +1144,7 @@ name = "pear-ffi"
 version = "0.0.1"
 dependencies = [
  "pear-core",
+ "pear-test",
 ]
 
 [[package]]
