@@ -17,6 +17,8 @@ use crate::io::{self, Io, IRQ_IPCSYNC};
 use crate::ipc::IpcFifo;
 use crate::math::MathUnit;
 use crate::mem::{self, Memory};
+use crate::rtc::Rtc;
+use crate::spi::Spi;
 use crate::timers::Timers;
 use crate::vram::{Region, Vram};
 use pear_arm::{Access, Bus, Regs};
@@ -67,6 +69,9 @@ pub struct System {
     pub fifo: IpcFifo,
     pub math: MathUnit,
     pub hle: [Hle; 2],
+    /// ARM7 SPI bus: power management, firmware FLASH, touch screen.
+    pub spi: Spi,
+    pub rtc: Rtc,
     pub cart: Cart,
     /// The synthesized SPI FLASH image.
     pub firmware: Vec<u8>,
@@ -98,6 +103,8 @@ impl System {
             fifo: IpcFifo::default(),
             math: MathUnit::default(),
             hle: Default::default(),
+            spi: Spi::default(),
+            rtc: Rtc::default(),
             cart,
             firmware,
             keyinput: 0x03FF,
@@ -378,7 +385,10 @@ impl System {
             }
             (0x130, _) => self.keyinput,
             (0x132, _) => self.io(who).keycnt,
-            (0x136, Who::Arm7) => self.extkeyin,
+            (0x136, Who::Arm7) => (self.extkeyin & !0x40) | if self.spi.pen_down() { 0 } else { 0x40 },
+            (0x138, Who::Arm7) => self.rtc.read(),
+            (0x1C0, Who::Arm7) => self.spi.read_cnt(),
+            (0x1C2, Who::Arm7) => self.spi.data as u16,
             (0x180, _) => {
                 let other_out = match who {
                     Who::Arm9 => self.io7.ipcsync,
@@ -449,6 +459,18 @@ impl System {
                 }
             }
             (0x130, _) => {}
+            (0x138, Who::Arm7) => {
+                let v = (self.rtc.read() & !mask) | (v & mask);
+                let secs = self.cycles7 / crate::nds::ARM7_HZ as u64;
+                self.rtc.write(v, secs);
+            }
+            (0x1C0, Who::Arm7) => self.spi.write_cnt(v, mask),
+            (0x1C2, Who::Arm7) => {
+                if mask & 0xFF != 0 {
+                    let irq = self.spi.transfer(v as u8, &mut self.firmware);
+                    self.io7.if_ |= irq;
+                }
+            }
             (0x132, _) => {
                 let io = self.io(who);
                 io.keycnt = (io.keycnt & !mask) | (v & mask);

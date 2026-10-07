@@ -27,3 +27,31 @@ fn swi_rom_passes() {
     assert_eq!(failed, 0, "swi.nds: failed test ids {ids:?}");
     assert_eq!(passed, 21);
 }
+
+#[test]
+fn sysio_rom_sees_rtc_firmware_and_touch() {
+    let Some(dir) = pear_test::tests_dir() else {
+        eprintln!("PEAR_TESTS_DIR unset: skipping");
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let script = pear_test::InputScript::load(&root.join("tests/inputs/sysio.toml")).unwrap();
+    let mut nds = pear_test::open(&dir.join("built/sysio.nds")).unwrap_or_else(|e| panic!("{e:#}"));
+    pear_test::run_with_input(&mut nds, &script, 150, |_, _| {}).unwrap();
+    // frames, year, month, day, hour, minute, second, firmware_id, birth_month, birth_day,
+    // name_len, name[10], touches, last_px, last_py
+    let r = result_block(&nds, b"PEARSIO1", 24).expect("no PEARSIO1 result block in main RAM");
+    // RTC: the default clock (2026-01-01 00:00:00) plus the emulated time.
+    assert_eq!(&r[1..6], &[2026, 1, 1, 0, 0], "date/hour/minute: {r:?}");
+    let secs = 150.0 / pear_core::nds::frame_rate();
+    assert!((r[6] as f64 - secs).abs() <= 1.0, "second {} after {secs:.2} s", r[6]);
+    // Firmware over SPI: the header ID, and the user settings libnds's ARM7 read at boot.
+    assert_eq!(&r[7].to_le_bytes(), b"MACP");
+    assert_eq!((r[8], r[9]), (10, 6));
+    let name: String = r[11..11 + r[10] as usize].iter().map(|&c| char::from_u32(c).unwrap()).collect();
+    assert_eq!(name, "Pear");
+    // Touch at pixel (100, 50) for 10 frames. libnds reads it as (101, 51): GBATEK's calibration
+    // formula takes the stored screen points as 1-based (and subtracts 1), libnds does not.
+    assert_eq!(r[21], 10, "touched frames");
+    assert_eq!((r[22], r[23]), (101, 51));
+}

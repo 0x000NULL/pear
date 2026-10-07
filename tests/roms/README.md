@@ -17,4 +17,5 @@ must ship with any app that bundles it.
 | ROM | Checks | How pear-test reads it |
 |---|---|---|
 | `hello` | libnds boot, text consoles on both screens (Engine A and B BG0), VBlankIntrWait | golden: top and bottom screen hashes |
+| `sysio` | libnds's ARM7 core on our SPI and RTC: user settings, `readFirmware`, time(), touchRead | result block `PEARSIO1` (`own_roms.rs`) and a golden of both screens (input `tests/inputs/sysio.toml` touches (100, 50)) |
 | `swi` | 21 ARM9 BIOS calls against GBATEK-derived values: Div, Sqrt, GetCRC16, CpuSet, CpuFastSet, BitUnPack, LZ77/RL (normal and callback), Huffman (callback), Diff8/16 unfilter, IsDebugger, WaitByLoop, VBlankIntrWait | result block `PEARSWI1` in main RAM (`pear-test/tests/own_roms.rs`) and a golden of the PASS screen |

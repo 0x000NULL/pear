@@ -1,0 +1,5 @@
+# sysio: touch the bottom screen at pixel (100, 50) for 10 frames.
+[[step]]
+at = 100
+touch = [100, 50]
+frames = 10

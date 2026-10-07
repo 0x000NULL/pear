@@ -38,7 +38,16 @@ Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M
 | rockwrestler MEMORY: WRAM CNT, VRAM CNT | PASS | "OK" (both also need IPCSYNC and the FIFO between the CPUs) |
 | Pear `swi` (tests/roms/swi) | PASS | 21/21 ARM9 BIOS checks, result block `PEARSWI1` read by `pear-test/tests/own_roms.rs`; golden of the PASS screen |
 | Pear `hello` (tests/roms/hello) | PASS | libnds (BlocksDS 1.24.0, default ARM7 core) boots; text consoles on Engine A and Engine B; frame counter advances (VBlankIntrWait); golden of both screens |
+| Pear `sysio` (tests/roms/sysio) | PASS | libnds's ARM7 core reads the firmware user settings over SPI (birthday 10/6, name "Pear"); `readFirmware(8)` = "MACP"; time() = the RTC (2026-01-01 00:00:00 + emulated time); touchRead sees a touch at pixel (100, 50) as (101, 51), see below. Result block `PEARSIO1` + golden of both screens |
 | pear-core unit tests (22) | PASS | VRAM banking (MST/OFS, overlap OR, ARM7 WRAM + VRAMSTAT), timers (prescaler, cascade, stop), maths unit (DIV0, -MAX/-1), IPC FIFO (errors, IRQ edges), decompressors (LZ77 8/16-bit, RL, Huffman), BIOS tables, CP15 |
+
+### Touch screen calibration
+
+The synthesized firmware stores the calibration points as `adc = scr * 16`. GBATEK's conversion
+(`scr = (adc - adc1) * (scr2 - scr1) / (adc2 - adc1) + (scr1 - 1)`) takes the stored screen
+points as 1-based, so the TSC model answers `adc = (pixel + 1) * 16` and a program using
+GBATEK's formula reads back the exact pixel. libnds's conversion does not subtract the 1, so
+libnds programs see pixel + 1 (as they would on hardware with these calibration values).
 
 ### HLE BIOS
 

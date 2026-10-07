@@ -87,3 +87,12 @@ frames = 30
 shot = [
     { frame = 30, name = "pass", top = "c9c9dc20e14d1db0" },
 ]
+
+[[rom]]
+name = "sysio"
+path = "built/sysio.nds"
+input = "sysio.toml"
+frames = 150
+shot = [
+    { frame = 150, name = "rtc-firmware-touch", top = "24110f88b6c1c4f1", bottom = "3ec26970ef7655df" },
+]

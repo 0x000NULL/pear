@@ -145,7 +145,10 @@ pub struct InputScript {
 #[derive(serde::Deserialize, Clone)]
 pub struct Step {
     pub at: u32,
+    #[serde(default)]
     pub buttons: Vec<String>,
+    /// Touch the bottom screen at [x, y] (pixels) during this step.
+    pub touch: Option<[u8; 2]>,
     #[serde(default = "one")]
     pub frames: u32,
 }
@@ -172,6 +175,11 @@ impl InputScript {
         }
         Ok(held)
     }
+
+    /// The touch position held at `frame` (the last step that covers it wins).
+    pub fn touch(&self, frame: u32) -> Option<(u8, u8)> {
+        self.step.iter().rev().filter(|s| frame >= s.at && frame < s.at + s.frames).find_map(|s| s.touch).map(|[x, y]| (x, y))
+    }
 }
 
 /// The 12-bit Fruit Basket mask: A B Select Start Right Left Up Down R L X Y (bits 0-11).
@@ -187,6 +195,7 @@ pub fn button_bit(name: &str) -> Option<u16> {
 pub fn run_with_input(nds: &mut Nds, script: &InputScript, frames: u32, mut each: impl FnMut(u32, &mut Nds)) -> anyhow::Result<()> {
     for f in 0..frames {
         nds.set_buttons(script.buttons(f)?);
+        nds.set_touch(script.touch(f));
         nds.run_frame();
         each(f + 1, nds);
     }

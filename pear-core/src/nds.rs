@@ -171,6 +171,11 @@ impl Nds {
         }
     }
 
+    /// Touch the bottom screen at pixel (x, y), or release it (None).
+    pub fn set_touch(&mut self, at: Option<(u8, u8)>) {
+        self.sys.spi.touch = at.map(|(x, y)| (x, y.min(191)));
+    }
+
     /// Set the pressed buttons: the 12-bit Fruit Basket mask (A B Select Start Right Left Up
     /// Down R L X Y, bits 0-11, 1 = pressed).
     pub fn set_buttons(&mut self, mask: u16) {

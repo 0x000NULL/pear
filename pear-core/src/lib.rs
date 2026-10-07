@@ -16,6 +16,8 @@ pub mod ipc;
 pub mod math;
 pub mod mem;
 pub mod nds;
+pub mod rtc;
+pub mod spi;
 pub mod system;
 pub mod timers;
 pub mod video;
