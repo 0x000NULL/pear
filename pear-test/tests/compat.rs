@@ -2,7 +2,9 @@
 //! read only) runs headless with its input script, and both screens' hashes must match at
 //! every shot. Skipped when `PEAR_ROMS` is unset (CI has no dumps). `PEAR_COMPAT_RECORD=1`
 //! writes the shots to target/compat/ (never beside the dumps, never committed: game art) and
-//! prints their hashes; pin them by hand after review.
+//! prints their hashes; pin them by hand after review. A shot with `pending` pins a frame known
+//! to be incomplete (e.g. "M7: 3D BG0"): it must still match, and a mismatch names the milestone
+//! whose exit has to re-review that PNG and re-pin it.
 
 use pear_test::{InputScript, Screen};
 use std::path::Path;
@@ -28,6 +30,7 @@ struct Shot {
     name: String,
     top: String,
     bottom: String,
+    pending: Option<String>,
 }
 
 #[test]
@@ -67,7 +70,11 @@ fn compat_titles() {
                         println!("{} {} frame {} {tag}: {got}", t.name, s.name, s.frame);
                     }
                     if &got != want {
-                        failures.push(format!("{} {} {tag} (frame {}): {got}, want {want}", t.name, s.name, s.frame));
+                        let note = match &s.pending {
+                            Some(p) => format!(" [pending {p}: expected to change; re-review the PNG, then re-pin]"),
+                            None => String::new(),
+                        };
+                        failures.push(format!("{} {} {tag} (frame {}): {got}, want {want}{note}", t.name, s.name, s.frame));
                     }
                 }
             }

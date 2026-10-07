@@ -3,40 +3,50 @@
 # the PNGs are not committed (game art), PEAR_COMPAT_RECORD=1 writes them to target/compat/.
 # Interim exit titles (2026-10-07) until the planned titles are dumped; they then
 # stay as extra entries. First checkpoints reviewed (contact sheet,
-# a74c643).
+# a74c643). Deeper checkpoints (frames 1450-1800) reviewed at 0168823.
+# `pending` marks a shot that pins a frame known to be incomplete: it is an expected re-pin at
+# that milestone, whose exit re-reviews the PNG.
 
 [[title]]
 name = "edgeworth"
 file = "Ace Attorney Investigations - Miles Edgeworth (USA).nds"
 sha1 = "740105dd2f9719d88b73053bc1638681e6ae9042"
-frames = 600
+input = "edgeworth.toml"
+frames = 1500
 shot = [
     { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb" },
+    { frame = 1500, name = "episode-select", top = "fc1c082b8eca4d9d", bottom = "bc367e32d65a9cce" },
 ]
 
 [[title]]
 name = "days-of-ruin"
 file = "Advance Wars - Days of Ruin (USA) (En,Fr,Es).nds"
 sha1 = "d7ac135e1144729839881dae29a1184c88ed6b2c"
-frames = 600
+input = "start-a-touch.toml"
+frames = 1450
 shot = [
     { frame = 600, name = "title", top = "4637fdba0fac219d", bottom = "0e66f3e25f66a5a7" },
+    # The battle map is Engine A BG0 in 3D mode on the bottom screen: black until M7.
+    { frame = 1450, name = "free-battle-map", top = "5122fbeb16885ed4", bottom = "18e48b68e1066b2b", pending = "M7: 3D BG0" },
 ]
 
 [[title]]
 name = "dual-strike"
 file = "Advance Wars - Dual Strike (USA, Australia).nds"
 sha1 = "5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9"
-frames = 600
+input = "start-a-touch.toml"
+frames = 1450
 shot = [
     { frame = 600, name = "intro", top = "890dd2b2c4514a02", bottom = "52c007082e8b929f" },
+    { frame = 1450, name = "campaign-story", top = "fbb083f5f46e43db", bottom = "e552f4c3e48b1449" },
 ]
 
 [[title]]
 name = "ecclesia"
 file = "Akumajou Dracula - Ubawareta Kokuin (Japan).nds"
 sha1 = "33af5d6dc9fc2bb1c890d63d2e11cb959055748b"
-frames = 900
+frames = 1800
 shot = [
     { frame = 900, name = "intro", top = "57060385e62c4d75", bottom = "7e74d085c47ebeb2" },
+    { frame = 1800, name = "intro-cutscene", top = "57060385e62c4d75", bottom = "81e19e7fed26fc85" },
 ]
