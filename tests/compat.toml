@@ -1,0 +1,42 @@
+# Commercial-title checkpoints, run by pear-test/tests/compat.rs from PEAR_ROMS (read only;
+# skipped when unset). sha1 from roms/MANIFEST.txt. A checkpoint is pinned only after review;
+# the PNGs are not committed (game art), PEAR_COMPAT_RECORD=1 writes them to target/compat/.
+# Interim exit titles (2026-10-07) until the planned titles are dumped; they then
+# stay as extra entries. First checkpoints reviewed (contact sheet,
+# a74c643).
+
+[[title]]
+name = "edgeworth"
+file = "Ace Attorney Investigations - Miles Edgeworth (USA).nds"
+sha1 = "740105dd2f9719d88b73053bc1638681e6ae9042"
+frames = 600
+shot = [
+    { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb" },
+]
+
+[[title]]
+name = "days-of-ruin"
+file = "Advance Wars - Days of Ruin (USA) (En,Fr,Es).nds"
+sha1 = "d7ac135e1144729839881dae29a1184c88ed6b2c"
+frames = 600
+shot = [
+    { frame = 600, name = "title", top = "4637fdba0fac219d", bottom = "0e66f3e25f66a5a7" },
+]
+
+[[title]]
+name = "dual-strike"
+file = "Advance Wars - Dual Strike (USA, Australia).nds"
+sha1 = "5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9"
+frames = 600
+shot = [
+    { frame = 600, name = "intro", top = "890dd2b2c4514a02", bottom = "52c007082e8b929f" },
+]
+
+[[title]]
+name = "ecclesia"
+file = "Akumajou Dracula - Ubawareta Kokuin (Japan).nds"
+sha1 = "33af5d6dc9fc2bb1c890d63d2e11cb959055748b"
+frames = 900
+shot = [
+    { frame = 900, name = "intro", top = "57060385e62c4d75", bottom = "7e74d085c47ebeb2" },
+]

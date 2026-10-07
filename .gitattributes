@@ -3,3 +3,4 @@
 *.ico binary
 *.bin binary
 tests/roms/** text eol=lf
+tests/roms/**/*.bin binary

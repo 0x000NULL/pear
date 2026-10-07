@@ -109,3 +109,11 @@ shot = [
     { frame = 156, name = "direct-bitmap", top = "19ecb96c2e97ac49" },
     { frame = 196, name = "large-bitmap", top = "e6dfd01560645bea" },
 ]
+
+[[rom]]
+name = "cart"
+path = "built/cart.nds"
+frames = 30
+shot = [
+    { frame = 30, name = "pass", top = "b3caf9b3bc17f204", bottom = "e4effb7a33e06318" },
+]

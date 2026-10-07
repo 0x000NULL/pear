@@ -1169,6 +1169,7 @@ dependencies = [
  "pear-core",
  "png",
  "serde",
+ "sha1_smol",
  "toml",
  "xxhash-rust",
  "zip",
@@ -1395,6 +1396,12 @@ checksum = "6662b5879511e06e8999a8a235d848113e942c9124f211511b16466ee2995f26"
 dependencies = [
  "serde_core",
 ]
+
+[[package]]
+name = "sha1_smol"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
 
 [[package]]
 name = "shlex"

@@ -55,3 +55,20 @@ fn sysio_rom_sees_rtc_firmware_and_touch() {
     assert_eq!(r[21], 10, "touched frames");
     assert_eq!((r[22], r[23]), (101, 51));
 }
+
+#[test]
+fn cart_rom_passes() {
+    let Some(dir) = pear_test::tests_dir() else {
+        eprintln!("PEAR_TESTS_DIR unset: skipping");
+        return;
+    };
+    let mut nds = pear_test::open(&dir.join("built/cart.nds")).unwrap_or_else(|e| panic!("{e:#}"));
+    for _ in 0..30 {
+        nds.run_frame();
+    }
+    // done, passed, failed, failed_ids[8], rdsr
+    let r = result_block(&nds, b"PEARCRT1", 12).expect("no PEARCRT1 result block in main RAM");
+    assert_eq!(r[0], 1, "cart.nds did not finish: {r:x?}");
+    assert_eq!(r[2], 0, "cart.nds: failed test ids {:?}", &r[3..3 + r[2].min(8) as usize]);
+    assert_eq!(r[1], 8);
+}
