@@ -12,8 +12,9 @@
 //! `--headless --frames N [--input s.toml] [--dump-top a.png] [--dump-bottom b.png]
 //! [--dump-wav s.wav] rom.nds` runs without a window and prints the frame hash (`pear-test`'s;
 //! exit code 0, or 2 on an error); `--bench N [--input s.toml] rom.nds` measures the core's speed
-//! in one line: `bench <title> frames=N fps=F speed=Sx worst=Wms worst60=Wms hash=H` (worst60: the
-//! slowest frame after the first 60, i.e. steady play without the game's boot-time loading).
+//! in one line: `bench <title> frames=N fps=F speed=Sx worst=Wms worst60=Wms p99=Wms p999=Wms
+//! hash=H` (worst60, p99 and p999 over frames 61..N: steady play without the game's boot-time
+//! loading).
 //!
 //! Default keys: X=A Z=B S=X A=Y Q=L W=R RShift=Select Enter=Start arrows=D-pad; the mouse on
 //! the bottom screen is the stylus. Esc pause; F5 save state; F7 load state; Tab fast forward;
@@ -48,7 +49,25 @@ use pear_test::Screen;
 use std::process::ExitCode;
 use std::time::Instant;
 
+/// macOS: ask the scheduler for the performance cores. The emulation runs on this thread, and
+/// at the default QoS it can be parked on an efficiency core or preempted for tens of
+/// milliseconds (seen on an A18 Pro). The iOS app's emulation thread does the same.
+#[cfg(target_os = "macos")]
+fn performance_cores() {
+    unsafe extern "C" {
+        fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+    }
+    const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
+    // SAFETY: plain FFI call on the current thread with constant arguments.
+    let r = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) };
+    if r != 0 {
+        eprintln!("warning: could not raise the thread's QoS ({r})");
+    }
+}
+
 fn main() -> ExitCode {
+    #[cfg(target_os = "macos")]
+    performance_cores();
     let cli = Cli::parse();
     let r = if cli.headless {
         headless(&cli)
@@ -96,7 +115,7 @@ fn headless(cli: &Cli) -> Result<()> {
 
 /// `--bench N`: N frames unpaced (sound drained every frame, as when playing), then one line:
 /// title, frames, emulated fps, speed against the DS, the worst frame time (overall and after
-/// frame 60), the frame hash.
+/// frame 60), the 99th and 99.9th percentile frame times after frame 60, the frame hash.
 fn bench(cli: &Cli) -> Result<()> {
     let rom = cli.rom.as_ref().ok_or_else(|| anyhow!("--bench needs a ROM"))?;
     let frames = cli.bench.unwrap_or(600);
@@ -104,6 +123,7 @@ fn bench(cli: &Cli) -> Result<()> {
     let script = input_script(cli)?;
     let mut sound = Vec::new();
     let (mut worst, mut worst60) = (0f64, 0f64);
+    let mut steady = Vec::with_capacity(frames as usize);
     let t0 = Instant::now();
     let mut last = t0;
     pear_test::run_with_input(&mut nds, &script, frames, |f, n| {
@@ -114,17 +134,28 @@ fn bench(cli: &Cli) -> Result<()> {
         worst = worst.max(dt);
         if f > 60 {
             worst60 = worst60.max(dt);
+            steady.push(dt);
         }
         last = now;
     })?;
     let dt = t0.elapsed().as_secs_f64();
+    steady.sort_by(f64::total_cmp);
+    let pct = |p: f64| -> f64 {
+        if steady.is_empty() {
+            return 0.0;
+        }
+        let i = ((steady.len() as f64 * p).ceil() as usize).clamp(1, steady.len()) - 1;
+        steady[i] * 1000.0
+    };
     let title = rom.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     println!(
-        "bench {title:?} frames={frames} fps={:.1} speed={:.2}x worst={:.2}ms worst60={:.2}ms hash={:016x}",
+        "bench {title:?} frames={frames} fps={:.1} speed={:.2}x worst={:.2}ms worst60={:.2}ms p99={:.2}ms p999={:.2}ms hash={:016x}",
         frames as f64 / dt,
         frames as f64 / dt / config::fps(),
         worst * 1000.0,
         worst60 * 1000.0,
+        pct(0.99),
+        pct(0.999),
         pear_test::frame_hash(&nds)
     );
     Ok(())
