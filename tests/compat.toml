@@ -170,3 +170,19 @@ shot = [
     # Walking right: the first Goomba and ? blocks.
     { frame = 5190, name = "goomba", top = "eba706f3f603cf6d", bottom = "0c02f662655587f4" },
 ]
+
+[[title]]
+name = "jfa-save"
+file = "Phoenix Wright - Ace Attorney - Justice for All (USA).nds"
+sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
+input = "jfa-save.toml"
+frames = 81498
+reboot_at = 80000
+shot = [
+    # Episode 1's first part over: "Save cleared stage data up to this point?" Yes / No.
+    { frame = 79097, name = "save-prompt", top = "3389eb3e22178950", bottom = "6cdbfcddcfd7c73a" },
+    # After the reboot: the title offers Continue (highlighted), read from the chip.
+    { frame = 80900, name = "title-continue", top = "4be5cc45fdb0fd12", bottom = "b9b86fde3fd019cd" },
+    # Continue: the game resumes where it saved, Defendant Lobby No. 1, September 8.
+    { frame = 81498, name = "lobby-resumed", top = "c340fced86c8e5e7", bottom = "851a9de06b25a2e0" },
+]

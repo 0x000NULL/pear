@@ -1,0 +1,292 @@
+# Phoenix Wright: Justice for All, Episode 1 to its first save and back (the M7 exit's JFA item,
+# moved from M5). Frames 0-44690 are jfa-touch.toml (touch alone, into the first
+# cross-examination); from there, played blind with M7's visible buttons: leave the pressing,
+# present Maggey Byrde's profile on "Maggie", press "over 2 months ago" (the present was a
+# glove), press further, "Of course it's relevant", present the Baseball Glove on "with his
+# right hand", then A through the verdict's interruption to "To be continued." and the SAVE
+# prompt (Yes, the default, at 79098; the chip is written by frame 79574). The compat entry
+# powers off at frame 80000 and boots again with the chip: the title offers Continue, which
+# resumes in Defendant Lobby No. 1 on September 8.
+
+# the title: its touch prompt sits at about (128, 70)
+[[step]]
+at = 900
+touch = [128, 70]
+frames = 10
+
+# tap the bottom screen to advance the dialogue: the opening dream, the lobby, into court
+[[step]]
+at = 1300
+touch = [128, 110]
+frames = 4
+every = 60
+until = 19961
+
+# the judge asks "are you ready?": the first answer
+[[step]]
+at = 20000
+touch = [100, 70]
+frames = 4
+
+# on through the trial to Gumshoe's first testimony
+[[step]]
+at = 20080
+touch = [128, 110]
+frames = 4
+every = 60
+until = 43000
+
+# cross-examination: Press ("Hold it!")
+[[step]]
+at = 43000
+touch = [30, 10]
+frames = 4
+
+# the pressed statement's dialogue
+[[step]]
+at = 43100
+touch = [128, 110]
+frames = 4
+every = 60
+until = 43700
+
+# the last line of the pressed statement (a tap on the right half advances it)
+[[step]]
+at = 43800
+touch = [176, 100]
+frames = 4
+
+# Phoenix wonders what to do (a choice): open the Court Record from its button ...
+[[step]]
+at = 44000
+touch = [210, 10]
+frames = 4
+
+# ... and close it again with Back: the choice is back
+[[step]]
+at = 44300
+touch = [30, 180]
+frames = 4
+
+
+[[step]]
+at = 44690
+touch = [130, 135]
+frames = 4
+
+[[step]]
+at = 44784
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 44848
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 44912
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 44976
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 45040
+buttons = ["A"]
+frames = 4
+every = 44
+until = 45440
+
+[[step]]
+at = 45480
+touch = [190, 105]
+frames = 4
+
+[[step]]
+at = 45604
+touch = [222, 15]
+frames = 4
+
+[[step]]
+at = 45698
+buttons = ["A"]
+frames = 4
+every = 44
+until = 45834
+
+[[step]]
+at = 45904
+touch = [222, 15]
+frames = 8
+
+[[step]]
+at = 45982
+touch = [229, 14]
+frames = 4
+
+[[step]]
+at = 46056
+touch = [124, 14]
+frames = 4
+
+[[step]]
+at = 46120
+buttons = ["A"]
+frames = 4
+every = 49
+until = 47055
+
+[[step]]
+at = 47100
+buttons = ["A"]
+frames = 4
+every = 39
+until = 48157
+
+[[step]]
+at = 48192
+buttons = ["A"]
+frames = 4
+every = 39
+until = 49249
+
+[[step]]
+at = 49284
+buttons = ["A"]
+frames = 4
+every = 39
+until = 50653
+
+[[step]]
+at = 50688
+buttons = ["A"]
+frames = 4
+every = 39
+until = 52291
+
+[[step]]
+at = 52326
+buttons = ["A"]
+frames = 4
+every = 74
+until = 55364
+
+[[step]]
+at = 55584
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 55768
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 55952
+touch = [30, 10]
+frames = 4
+
+[[step]]
+at = 56026
+buttons = ["A"]
+frames = 4
+every = 74
+until = 56844
+
+[[step]]
+at = 56914
+buttons = ["A"]
+frames = 4
+every = 74
+until = 59508
+
+[[step]]
+at = 59578
+buttons = ["A"]
+frames = 4
+every = 74
+until = 60396
+
+[[step]]
+at = 60466
+buttons = ["A"]
+frames = 4
+every = 74
+until = 63726
+
+[[step]]
+at = 63796
+buttons = ["A"]
+frames = 4
+every = 74
+until = 67056
+
+[[step]]
+at = 67276
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 67460
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 67644
+touch = [222, 15]
+frames = 8
+
+[[step]]
+at = 67722
+touch = [154, 125]
+frames = 4
+
+[[step]]
+at = 67786
+touch = [124, 14]
+frames = 4
+
+[[step]]
+at = 67850
+buttons = ["A"]
+frames = 4
+every = 74
+until = 70444
+
+[[step]]
+at = 70514
+buttons = ["A"]
+frames = 4
+every = 74
+until = 73774
+
+[[step]]
+at = 73844
+buttons = ["A"]
+frames = 4
+every = 74
+until = 77104
+
+[[step]]
+at = 77174
+buttons = ["A"]
+frames = 4
+every = 74
+until = 79694
+
+# after the reboot at 80000: Continue on the title, then the lobby's opening lines
+[[step]]
+at = 80900
+touch = [131, 95]
+frames = 4
+
+[[step]]
+at = 81054
+buttons = ["A"]
+frames = 4
+every = 74
+until = 81428
