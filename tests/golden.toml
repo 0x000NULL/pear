@@ -131,3 +131,21 @@ shot = [
     { frame = 196, name = "bitmap-obj-window", top = "8be9aa1767ebc4d1" },
     { frame = 236, name = "bitmap2d-mosaic-wrap", top = "f427d869743a02f6" },
 ]
+
+# fx2d: windows, effects, mosaic, master brightness (Engine A, labelled on the bottom screen),
+# then Engine B on the bottom screen. Values checked numerically against GBATEK's formulas
+# before pinning (blend, brightness, master brightness).
+[[rom]]
+name = "fx2d"
+path = "built/fx2d.nds"
+frames = 320
+shot = [
+    { frame = 36, name = "windows", top = "476b2686fcf60df1", bottom = "38ec245c4061e6e8" },
+    { frame = 76, name = "alpha-semi-obj", top = "b79f983a4cad8248" },
+    { frame = 116, name = "brighten", top = "491036674d1ab455" },
+    { frame = 156, name = "darken", top = "ca728be0531b0968" },
+    { frame = 196, name = "bg-mosaic", top = "58c17e68b544b9d8" },
+    { frame = 236, name = "master-up", top = "6e10fbb8e655cc94" },
+    { frame = 276, name = "master-down", top = "ceb75e773ce9eca8" },
+    { frame = 316, name = "engine-b", top = "ceb75e773ce9eca8", bottom = "3e1d0e5ea3da2f3f" },
+]
