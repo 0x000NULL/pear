@@ -1,0 +1,15 @@
+[package]
+name = "pear-arm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Pear's ARM interpreter for both DS CPUs (ARMv4T ARM7TDMI and ARMv5TE ARM946E-S), generic over its own Bus trait. Adapted from Strawberry's ARM7TDMI core. No dependencies."
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
+[features]
+default = []
+savestate = ["serde"]

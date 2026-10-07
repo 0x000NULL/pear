@@ -1,0 +1,23 @@
+[package]
+name = "pear-test"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Pear's headless harness for pear-core: run a ROM N frames, hash and dump both screens, check test-ROM results, run the ARM SingleStepTests."
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "pear-test"
+path = "src/main.rs"
+
+[dependencies]
+pear-core = { path = "../pear-core", features = ["savestate"] }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+png = "0.18"
