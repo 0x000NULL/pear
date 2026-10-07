@@ -89,6 +89,12 @@ pub struct Cli {
     /// Headless: write the bottom screen of the last frame as a PNG.
     #[arg(long, value_name = "PNG")]
     pub dump_bottom: Option<PathBuf>,
+    /// Headless: write the sound of the whole run as a WAV (stereo, 16-bit, 32768 Hz).
+    #[arg(long, value_name = "WAV")]
+    pub dump_wav: Option<PathBuf>,
+    /// Headless / bench: an input script (pear-test's TOML format).
+    #[arg(long, value_name = "TOML")]
+    pub input: Option<PathBuf>,
 }
 
 impl Cli {

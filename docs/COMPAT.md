@@ -53,14 +53,52 @@ menus, Layton's title. 3D is M7: frames that need it are pinned `pending`.
 | Pear `sysio` (tests/roms/sysio) | PASS | libnds's ARM7 core reads the firmware user settings over SPI (birthday 10/6, name "Pear"); `readFirmware(8)` = "MACP"; time() = the RTC (2026-01-01 00:00:00 + emulated time); touchRead sees a touch at pixel (100, 50) as (101, 51), see below. Result block `PEARSIO1` + golden of both screens |
 | pear-core unit tests (22) | PASS | VRAM banking (MST/OFS, overlap OR, ARM7 WRAM + VRAMSTAT), timers (prescaler, cascade, stop), maths unit (DIV0, -MAX/-1), IPC FIFO (errors, IRQ edges), decompressors (LZ77 8/16-bit, RL, Huffman), BIOS tables, CP15 |
 
-### Sound channel status (before M6)
+### Sound (M6)
 
-No audio yet, but SOUNDxCNT.31 (Start/Busy) clears when a one-shot channel has played to its end
-(`pear-core/src/sound.rs`), from GBATEK "DS Sound Channels 0..15": PNT+LEN words of 4 PCM8, 2
-PCM16 or 8*(N-1) ADPCM samples, each lasting (10000h - SOUNDxTMR) ticks at 33513982 Hz / 2.
-Loop, manual and PSG/noise channels, and PNT+LEN below 4 words, stay busy, as GBATEK says.
-Without it Ace Attorney Investigations hangs after "New Game": its sound driver waits for the
-selection sound's busy bit before the episode select.
+`pear-core/src/sound.rs`, from GBATEK "DS Sound" (Channels 0..15, Control Registers, Capture,
+Block Diagrams, Notes):
+- 16 channels: PCM8, PCM16, IMA-ADPCM (GBATEK's "in practice" decoding with its rounding and
+  clipping; the loop start's PCM and index come back at the loop end), PSG square waves on
+  channels 8-13 (the eight duty patterns, starting low) and noise on 14-15 (GBATEK's 15-bit
+  LFSR from 7FFFh).
+- Timers at 33513982 Hz / 2. Start delays of 3 samples (PCM), 11 (ADPCM) and 1 (PSG/noise).
+  A one-shot sound's Busy bit clears at the begin of its last sample, which plays to the end of
+  its period (for ever with Hold). PNT+LEN below 4 words hangs the channel: busy, silent.
+- The mixer follows GBATEK's bit-width table step by step: divider (16.4), volume (16.11),
+  panning (16.18), rounded down to 16.8, the 20.8 sum, master volume, bias, clipped to 0..3FFh.
+  The host gets (DAC - 200h) * 64 at 32768 Hz. SOUNDCNT's output selection (mixer, ch1, ch3,
+  ch1+ch3) and its "not to mixer" bits are modelled.
+- Both capture units: the left/right mixer (clipped to 16 bits) or channel 0/2, with GBATEK's two
+  capture bugs and the PCM8 rounding rule. PCM16 or PCM8, loop or one-shot (Busy clears), at the
+  channel 1/3 timer. SDK titles use them for reverb: NSMB sends only channels 1 and 3, which
+  replay the capture buffers, to the speakers (SOUNDCNT B97Fh).
+- The desktop player gets the 32768 Hz output as is; pear-ffi resamples it to the CORE-ABI's
+  48 kHz (linear, paced by emulated time, one source sample late).
+
+Approximations: the hardware mixer runs at about 1 MHz and its PWM output averages it; here each
+output sample is the mixer at one instant (no interpolation, so high-pitched sounds can alias).
+In ch(a)+ch(b) addition mode ch(b) is not also mixed on its own. Repeat mode 0 ("Manual") loops
+like mode 1. The 8 ADPCM header "dummy samples" are counted in the start delay. POWCNT2's
+speaker bit is not modelled (headphone output).
+
+**After direct boot** SOUNDBIAS is 200h and POWCNT2 01h (speakers on, GBATEK "Initial setting =
+1"). GBATEK gives 200h as the usual bias. NSMB and Pokémon Diamond never set it: no SoundBias
+SWI and no write to 4000504h in their first 900 frames (traced). So on hardware the value they
+run with is the one the firmware boot leaves, and with 0 their whole output sits on the DAC's
+bottom rail.
+
+**GetVolumeTable.** GBATEK gives only the shape: index 0..2D3h, entries 00h..7Fh. Its use was
+determined by inspecting how a game's ARM7 sound driver uses it at run time. The driver:
+1. It clamps an attenuation x to -723..0.
+2. It calls GetVolumeTable(x + 723) and writes the result unchanged as the 7-bit volume.
+3. It picks the divider by thresholds: x < -60 gives /2, x < -120 gives /4, x < -240 gives /16.
+
+Those thresholds are the dividers' own attenuation in 0.1 dB (-6.02, -12.04, -24.08 dB). So x is
+in tenths of a dB, and for the output to follow x the entry has to make up for the divider:
+entry(x) = 127 * 10^(x/200) * divider(x), rounded. Each divider's range then starts near 7Fh,
+which fits GBATEK's 00h..7Fh. The earlier guess (one curve with no divider make-up) left SDK
+music about 15 dB too quiet: index 252h gave 20 where this gives 115. Rounding at the segment
+edges is not known. The listening pass at the M6 exit is the final check.
 
 ### Geometry engine status (before M7)
 
@@ -118,9 +156,9 @@ BIOS images hold only exception vectors, the IRQ dispatcher (to the handler at [
 - **IntrWait on the ARM9** keeps GBATEK's bug: the first pass always waits for one interrupt.
 - **Sleep** and **CustomHalt C0h** halt like Halt (no sleep mode yet). **GetBootProcs** returns 0.
 - **GetSineTable** is SIN(i*90/64 deg)*8000h truncated, **GetPitchTable** (2^(i/768)-1)*10000h
-  rounded (matches GBATEK's end value FF8Ah). **GetVolumeTable** is a guess: GBATEK gives only
-  the range 00h-7Fh; ours is a 1/8 dB-per-step curve ending at 7Fh. A hardware capture of the
-  three tables would settle them; the ARM7-only SWIs are not covered by a test ROM yet.
+  rounded (matches GBATEK's end value FF8Ah). **GetVolumeTable** is derived from how SDK sound
+  drivers use it, see "GetVolumeTable" under Sound (M6). A hardware capture of the three tables
+  would settle them; the ARM7-only SWIs are not covered by a test ROM yet.
 - **ReadByCallback decompressors** run the game's callbacks in the caller's mode and stack
   (hardware: the BIOS's own); registers r1-r14 are restored on return.
 

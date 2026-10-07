@@ -19,7 +19,7 @@ use crate::ipc::IpcFifo;
 use crate::math::MathUnit;
 use crate::mem::{self, Memory};
 use crate::rtc::Rtc;
-use crate::sound::Sound;
+use crate::sound::{Sound, SoundBus};
 use crate::spi::Spi;
 use crate::timers::Timers;
 use crate::video::Video;
@@ -511,13 +511,9 @@ impl System {
             // the stacks at level 0; the IRQ condition bits read as written.
             (0x600, Who::Arm9) => 0,
             (0x602, Who::Arm9) => GXSTAT_IDLE_HI | (self.io9.store16(0x602) & 0xC000),
-            // SOUNDxCNT: Start/Busy clears when a one-shot sound has played to its end.
-            (0x402..=0x4F2, Who::Arm7) if off & 0xF == 2 => {
-                let n = ((off - 0x400) >> 4) as usize;
-                if self.sound.finished(n, self.now(who)) {
-                    self.sound.stop(n);
-                    self.io7.set_store16(off, 0, 0x8000);
-                }
+            // SOUNDxCNT and SNDCAPxCNT: the Busy bits clear as the hardware plays.
+            (0x400..=0x51E, Who::Arm7) => {
+                self.sound_sync();
                 self.io7.store16(off)
             }
             _ => self.io(who).store16(off),
@@ -712,20 +708,31 @@ impl System {
                 }
                 self.io(who).set_store16(off, v, mask & 0xFF00);
             }
-            (0x402..=0x4F2, Who::Arm7) if off & 0xF == 2 => {
-                let n = ((off - 0x400) >> 4) as usize;
-                let was = self.io7.store16(off) & 0x8000;
+            (0x400..=0x51E, Who::Arm7) => {
+                // Run the sound hardware up to now, then apply the write from here on.
+                self.sound_sync();
+                let was = self.io7.store16(off);
                 self.io7.set_store16(off, v, mask);
-                let now_on = self.io7.store16(off) & 0x8000;
-                if now_on == 0 {
-                    self.sound.stop(n);
-                } else if was == 0 {
-                    let base = 0x400 + n as u32 * 0x10;
-                    let r = |o: u32| self.io7.store16(base + o);
-                    let cnt = r(0) as u32 | (r(2) as u32) << 16;
-                    let len = r(0xC) as u32 | (r(0xE) as u32) << 16;
-                    let now = self.now(who);
-                    self.sound.start(n, cnt, r(8), r(0xA), len, now);
+                let new = self.io7.store16(off);
+                if off < 0x500 && off & 0xF == 2 {
+                    let n = ((off - 0x400) >> 4) as usize;
+                    if new & 0x8000 == 0 {
+                        self.sound.stop(n);
+                    } else if was & 0x8000 == 0 {
+                        let mut snd = std::mem::take(&mut self.sound);
+                        snd.start(n, self);
+                        self.sound = snd;
+                    }
+                }
+                if off == 0x508 {
+                    for x in 0..2 {
+                        let bit = 0x80 << (8 * x);
+                        if new & bit == 0 {
+                            self.sound.stop_capture(x);
+                        } else if was & bit == 0 {
+                            self.sound.start_capture(x);
+                        }
+                    }
                 }
             }
             (0x600 | 0x602, Who::Arm9) => {
@@ -790,6 +797,14 @@ impl System {
                 }
             }
         }
+    }
+
+    /// Run the sound hardware up to the ARM7's current cycle.
+    pub fn sound_sync(&mut self) {
+        let now = self.cycles7;
+        let mut snd = std::mem::take(&mut self.sound);
+        snd.run(now, self);
+        self.sound = snd;
     }
 
     /// The CPU that owns the GBA slot (EXMEMCNT.7: 0 = ARM9, 1 = ARM7); for the other one the
@@ -1000,3 +1015,43 @@ macro_rules! impl_bus {
 
 impl_bus!(Arm9Bus, Who::Arm9, cycles9, io9);
 impl_bus!(Arm7Bus, Who::Arm7, cycles7, io7);
+
+/// The sound hardware's view: the ARM7's I/O registers and memory, without side effects.
+impl SoundBus for System {
+    fn reg(&self, off: u32) -> u16 {
+        self.io7.store16(off)
+    }
+
+    fn set_reg(&mut self, off: u32, v: u16, mask: u16) {
+        self.io7.set_store16(off, v, mask)
+    }
+
+    fn read16(&mut self, addr: u32) -> u16 {
+        match self.loc7(addr & !1) {
+            Loc::Vram(r, o) => self.vram.read16(r, o),
+            l => self.slice(l).map_or(0, |(m, o)| mem::rd16(m, o & !1)),
+        }
+    }
+
+    fn write16(&mut self, addr: u32, v: u16) {
+        match self.loc7(addr & !1) {
+            Loc::Vram(r, o) => self.vram.write16(r, o, v),
+            l => {
+                if let Some((m, o)) = self.slice_mut(l) {
+                    mem::wr16(m, o & !1, v)
+                }
+            }
+        }
+    }
+
+    fn write8(&mut self, addr: u32, v: u8) {
+        match self.loc7(addr) {
+            Loc::Vram(r, o) => self.vram.write8(r, o, v),
+            l => {
+                if let Some((m, o)) = self.slice_mut(l) {
+                    mem::wr8(m, o, v)
+                }
+            }
+        }
+    }
+}

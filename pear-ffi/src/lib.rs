@@ -15,8 +15,8 @@
 //! after a state load), so a loaded state never leaves the pen down or the lid in a
 //! position the app doesn't show.
 //!
-//! Until M6 the core makes no sound: `fb_pear_audio_read` yields silence of the exact length
-//! (48 kHz for the emulated time).
+//! Sound: the core mixes at the DS's 32768 Hz; `fb_pear_audio_read` yields it at 48 kHz,
+//! linearly interpolated, exactly 48000 frames per emulated second.
 //!
 //! # Safety
 //!
@@ -31,6 +31,7 @@ use std::cell::Cell;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+#[cfg(test)]
 use pear_core::nds::{ARM7_CYCLES_PER_LINE, LINES};
 use pear_core::{Nds, SCREEN_H, SCREEN_W};
 
@@ -52,6 +53,7 @@ pub const FRAME_BYTES: usize = SCREEN_W * SCREEN_H * 2 * 4;
 pub const FPS_NUM: u32 = 16_756_991;
 pub const FPS_DEN: u32 = 280_095;
 const ARM7_HZ: u64 = 33_513_982;
+#[cfg(test)]
 const CYCLES_PER_FRAME: u64 = ARM7_CYCLES_PER_LINE * LINES as u64;
 
 #[repr(C)]
@@ -130,14 +132,62 @@ pub struct FbCore {
     /// RGBA8888, 256 x 384, allocated once.
     rgba: Vec<u8>,
     audio: VecDeque<[i16; 2]>,
-    /// Output samples owed, in units of 1/ARM7_HZ sample (exact silence length).
-    audio_acc: u64,
+    resampler: Resampler,
+    /// The core's output since the last frame, at 32768 Hz.
+    raw: Vec<[i16; 2]>,
     /// The save chip was written since the last `sram_read` / `sram_write`.
     sram_dirty: Cell<bool>,
     // Host inputs, re-applied after reset and state load.
     buttons: u16,
     touch: Option<(u8, u8)>,
     lid: bool,
+}
+
+/// 32768 Hz to 48000 Hz by linear interpolation, paced by emulated time: after ARM7 cycle c
+/// exactly floor(c * 48000 / ARM7_HZ) frames exist, as the CORE-ABI asks. Output m lies at
+/// source position m * 512/750, read one source sample late (30 us) so that both samples it
+/// needs have always been made.
+#[derive(Default)]
+struct Resampler {
+    src: VecDeque<[i16; 2]>,
+    /// The source index of `src[0]`.
+    base: u64,
+    /// Output frames made since power-on.
+    made: u64,
+}
+
+impl Resampler {
+    /// `new` are the core's latest samples; `total` its sample count since power-on.
+    fn feed(&mut self, new: &[[i16; 2]], total: u64) {
+        if self.src.is_empty() {
+            self.base = total - new.len() as u64;
+        }
+        self.src.extend(new.iter().copied());
+    }
+
+    /// Source sample `i`, held at either end of what is kept.
+    fn get(&self, i: u64) -> [i16; 2] {
+        let k = i.saturating_sub(self.base).min(self.src.len().saturating_sub(1) as u64) as usize;
+        self.src.get(k).copied().unwrap_or([0, 0])
+    }
+
+    fn produce(&mut self, cycles: u64, out: &mut VecDeque<[i16; 2]>) {
+        let target = (cycles as u128 * SAMPLE_RATE as u128 / ARM7_HZ as u128) as u64;
+        while self.made < target {
+            let q = (self.made * 512).saturating_sub(750);
+            let (i, f) = (q / 750, (q % 750) as i32);
+            let (a, b) = (self.get(i), self.get(i + 1));
+            let mix = |a: i16, b: i16| (a as i32 + (b as i32 - a as i32) * f / 750) as i16;
+            out.push_back([mix(a[0], b[0]), mix(a[1], b[1])]);
+            self.made += 1;
+        }
+        // keep from the sample the next output reads
+        let keep = (self.made * 512).saturating_sub(750) / 750;
+        while self.base < keep && self.src.len() > 1 {
+            self.src.pop_front();
+            self.base += 1;
+        }
+    }
 }
 
 impl FbCore {
@@ -149,7 +199,8 @@ impl FbCore {
             poisoned: Cell::new(false),
             rgba: vec![0; FRAME_BYTES],
             audio: VecDeque::with_capacity(AUDIO_CAP),
-            audio_acc: 0,
+            resampler: Resampler::default(),
+            raw: Vec::with_capacity(1024),
             sram_dirty: Cell::new(false),
             buttons: 0,
             touch: None,
@@ -194,7 +245,11 @@ impl FbCore {
         self.nds.sys.cartbus.backup.dirty = false;
         // Audio queued before the load belongs to the old timeline.
         self.audio.clear();
-        self.audio_acc = 0;
+        let cycles = self.nds.sys.cycles7;
+        self.resampler = Resampler {
+            made: (cycles as u128 * SAMPLE_RATE as u128 / ARM7_HZ as u128) as u64,
+            ..Resampler::default()
+        };
         self.apply_host_inputs();
         self.convert_frame();
         FbStatus::Ok
@@ -216,11 +271,10 @@ impl FbCore {
 
     fn run_frame(&mut self) {
         self.nds.run_frame();
-        // Silence until M6: 48000 samples per emulated second, counted exactly.
-        self.audio_acc += SAMPLE_RATE as u64 * CYCLES_PER_FRAME;
-        let n = (self.audio_acc / ARM7_HZ) as usize;
-        self.audio_acc %= ARM7_HZ;
-        self.audio.extend(std::iter::repeat_n([0i16; 2], n));
+        self.nds.drain_audio(&mut self.raw);
+        self.resampler.feed(&self.raw, self.nds.audio_samples_made());
+        self.raw.clear();
+        self.resampler.produce(self.nds.sys.cycles7, &mut self.audio);
         let excess = self.audio.len().saturating_sub(AUDIO_CAP);
         self.audio.drain(..excess);
         let backup = &mut self.nds.sys.cartbus.backup;
@@ -421,7 +475,7 @@ pub unsafe extern "C" fn fb_pear_framebuffer(core: *const FbCore) -> *const u8 {
     unsafe { with_ref(core, std::ptr::null(), |c| c.rgba.as_ptr()) }
 }
 
-/// Stereo frames at 48 kHz, interleaved L, R (silence until M6).
+/// Stereo frames at 48 kHz, interleaved L, R.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fb_pear_audio_read(core: *mut FbCore, out: *mut i16, max_frames: usize) -> usize {
     if out.is_null() || max_frames == 0 {
@@ -583,6 +637,32 @@ pub unsafe extern "C" fn fb_pear_buffer_free(ptr: *mut u8, len: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A 1 kHz tone at 32768 Hz stays 1 kHz at 48 kHz: 48 samples a period, and the count
+    /// follows emulated time.
+    #[test]
+    fn the_resampler_keeps_pitch_and_pace() {
+        let mut r = Resampler::default();
+        let mut out = VecDeque::new();
+        let src: Vec<[i16; 2]> = (0..32768u32)
+            .map(|n| {
+                let v = (10000.0 * (n as f64 * 2.0 * std::f64::consts::PI * 1000.0 / 32768.0).sin()) as i16;
+                [v, -v]
+            })
+            .collect();
+        for (k, chunk) in src.chunks(547).enumerate() {
+            r.feed(chunk, (k * 547 + chunk.len()) as u64);
+            let made = (k * 547 + chunk.len()) as u64;
+            r.produce(made * ARM7_HZ / 32768, &mut out);
+        }
+        assert!((out.len() as i64 - 48000).abs() <= 1, "{}", out.len());
+        // upward zero crossings, one per period
+        let v: Vec<i16> = out.iter().map(|s| s[0]).collect();
+        let ups: Vec<usize> = (1..v.len()).filter(|&i| v[i - 1] < 0 && v[i] >= 0).collect();
+        let period = (ups[ups.len() - 1] - ups[1]) as f64 / (ups.len() - 2) as f64;
+        assert!((period - 48.0).abs() < 0.01, "{period}");
+        assert!(out.iter().all(|s| s[0] == -s[1]));
+    }
 
     #[test]
     fn layouts_match_core_abi() {

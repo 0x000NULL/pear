@@ -101,12 +101,20 @@ pub fn pitch_table(i: u32) -> u32 {
     ((2f64.powf(i / 768.0) - 1.0) * 65536.0).round() as u32
 }
 
-/// i = 0..2D3h to a 7-bit volume 0..7Fh. GBATEK gives only the range; ours is a decibel curve
-/// (0.125 dB per step, 2D3h = full volume), see docs/COMPAT.md.
+/// i = 0..2D3h to a 7-bit volume 0..7Fh (GBATEK gives the range). i = x + 723 for an
+/// attenuation x of -72.3..0 dB in 0.1 dB steps, and the entry already makes up for the
+/// SOUNDxCNT divider the caller picks for x: /2 below -6.0 dB, /4 below -12.0, /16 below -24.0.
+/// So entry / divider = 127 * 10^(x/200), and each divider's range starts near 7Fh. Derived from
+/// how SDK sound drivers use the table (docs/COMPAT.md "GetVolumeTable").
 pub fn volume_table(i: u32) -> u32 {
-    let i = i.min(0x2D3) as f64;
-    let db = (i - 723.0) / 8.0;
-    (127.0 * 10f64.powf(db / 20.0)).round() as u32
+    let x = i.min(0x2D3) as i32 - 723;
+    let div = match x {
+        -60.. => 1.0,
+        -120.. => 2.0,
+        -240.. => 4.0,
+        _ => 16.0,
+    };
+    (127.0 * 10f64.powf(x as f64 / 200.0) * div).round().min(127.0) as u32
 }
 
 impl System {
@@ -504,5 +512,21 @@ mod tests {
         assert_eq!(pitch_table(0x2FF), 0xFF8A);
         assert_eq!(volume_table(0x2D3), 0x7F);
         assert_eq!(volume_table(0), 0);
+    }
+
+    /// Each divider's range starts near full scale, and entry / divider follows 0.1 dB steps.
+    #[test]
+    fn the_volume_table_makes_up_for_the_divider() {
+        let gain = |x: i32| {
+            let d = if x >= -60 { 1.0 } else if x >= -120 { 2.0 } else if x >= -240 { 4.0 } else { 16.0 };
+            volume_table((x + 723) as u32) as f64 / d
+        };
+        assert_eq!(volume_table((723 - 61) as u32), 126);
+        assert_eq!(volume_table((723 - 121) as u32), 126);
+        assert_eq!(volume_table((723 - 241) as u32), 127);
+        for x in [-30, -90, -129, -200, -300, -400] {
+            let want = 127.0 * 10f64.powf(x as f64 / 200.0);
+            assert!((gain(x) - want).abs() <= 0.5 + want * 0.01, "x {x}: {} vs {want}", gain(x));
+        }
     }
 }

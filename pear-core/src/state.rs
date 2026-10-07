@@ -17,7 +17,7 @@ use std::fmt;
 
 pub const MAGIC: [u8; 4] = *b"PEAR";
 /// Bump on any change to what a state holds or how it is laid out.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 const HEADER_LEN: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -111,7 +111,18 @@ impl Nds {
             self.time = next;
             self.sys.run_timers(Who::Arm9);
             self.sys.run_timers(Who::Arm7);
+            self.sys.sound_sync();
         }
+    }
+
+    /// Move the sound output produced so far (stereo, [`crate::sound::OUT_HZ`]) into `out`.
+    pub fn drain_audio(&mut self, out: &mut Vec<[i16; 2]>) {
+        self.sys.sound.drain(out);
+    }
+
+    /// Output samples the sound hardware has made since power-on.
+    pub fn audio_samples_made(&self) -> u64 {
+        self.sys.sound.made()
     }
 
     fn run_until(&mut self, t9: u64, t7: u64) {

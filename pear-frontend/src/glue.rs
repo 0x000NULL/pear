@@ -54,14 +54,12 @@ pub struct Console {
     buttons: u16,
     touch: Option<(u8, u8)>,
     lid: bool,
-    /// Output samples owed, in 1/ARM7_HZ units (exact silence until M6).
-    audio_acc: u64,
     black: Vec<u32>,
 }
 
 impl Console {
     pub fn new(nds: Nds) -> Console {
-        Console { nds, buttons: 0, touch: None, lid: false, audio_acc: 0, black: vec![0; SCREEN_W * SCREEN_H] }
+        Console { nds, buttons: 0, touch: None, lid: false, black: vec![0; SCREEN_W * SCREEN_H] }
     }
 
     /// Loads a cartridge image (.nds, or a .zip holding one) and powers on.
@@ -75,15 +73,10 @@ impl Console {
         self.nds.run_frame();
     }
 
-    /// Audio made since the last call, stereo frames at `config::AUDIO_RATE` appended to `out`:
-    /// silence of the exact length until the sound hardware arrives (M6).
+    /// Audio made since the last call, stereo frames at `config::AUDIO_RATE` (the DS's own
+    /// 32768 Hz) appended to `out`.
     pub fn drain_audio(&mut self, out: &mut Vec<[i16; 2]>) {
-        const HZ: u64 = 33_513_982;
-        let cycles = self.nds.sys.cycles7;
-        let owed = cycles as u128 * crate::config::AUDIO_RATE as u128 / HZ as u128;
-        let n = owed as u64 - self.audio_acc.min(owed as u64);
-        self.audio_acc = owed as u64;
-        out.extend(std::iter::repeat_n([0i16; 2], n as usize));
+        self.nds.drain_audio(out);
     }
 
     /// The buttons held (the Fruit Basket mask, `input::DS_BUTTONS`).
@@ -132,7 +125,6 @@ impl Console {
         backup.deselect();
         nds.sys.cartbus.backup = backup;
         self.nds = nds;
-        self.audio_acc = 0;
         self.apply_host_inputs();
     }
 
@@ -147,8 +139,6 @@ impl Console {
     /// Load a state (the machine is untouched on failure); the host inputs are re-applied.
     pub fn load_state(&mut self, data: &[u8]) -> Result<(), StateError> {
         self.nds.load_state(data)?;
-        // the sound owed so far belongs to the loaded timeline
-        self.audio_acc = (self.nds.sys.cycles7 as u128 * crate::config::AUDIO_RATE as u128 / 33_513_982) as u64;
         self.apply_host_inputs();
         Ok(())
     }

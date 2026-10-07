@@ -150,7 +150,7 @@ fn golden_hello_frame() {
 }
 
 #[test]
-fn audio_is_48k_of_silence_per_emulated_second() {
+fn audio_is_48k_per_emulated_second_and_hello_is_silent() {
     let Some(c) = Core::open("built/hello.nds") else { return skip() };
     let mut total = 0usize;
     let mut buf = vec![0i16; 2 * 4096];

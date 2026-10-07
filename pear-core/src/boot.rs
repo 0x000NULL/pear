@@ -98,6 +98,13 @@ pub fn direct_boot(sys: &mut System, arm9: &mut Cpu, arm7: &mut Cpu) {
     sys.io9.postflg = 1;
     sys.io7.postflg = 1;
 
+    // Sound as the firmware boot leaves it (COMPAT "Sound (M6)"): POWCNT2 with the speakers on
+    // (GBATEK "DS Power Control": initial setting 1), SOUNDBIAS at its usual 200h. SDK titles
+    // never set the bias themselves (no SoundBias SWI, no write to 4000504h), so with 0 their
+    // whole output would sit at the bottom of the DAC range.
+    sys.io7.set_store16(0x304, 0x0001, 0xFFFF);
+    sys.io7.set_store16(0x504, 0x0200, 0xFFFF);
+
     set_entry_regs(arm9, h.arm9.entry, ARM9_STACKS);
     set_entry_regs(arm7, h.arm7.entry, ARM7_STACKS);
     sys.cycles9 = 0;
