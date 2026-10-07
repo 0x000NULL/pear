@@ -34,6 +34,8 @@ pub struct Regs3d {
     pub clear_ofs: u16,
     /// TOON_TABLE (4000380h-40003BFh).
     pub toon: [u16; 32],
+    /// EDGE_COLOR (4000330h-400033Fh).
+    pub edge_color: [u16; 8],
 }
 
 impl Regs3d {
@@ -45,6 +47,7 @@ impl Regs3d {
             clear_depth: io.store16(0x354),
             clear_ofs: io.store16(0x356),
             toon: std::array::from_fn(|i| io.store16(0x380 + 2 * i as u32)),
+            edge_color: std::array::from_fn(|i| io.store16(0x330 + 2 * i as u32)),
         }
     }
 }
@@ -159,6 +162,8 @@ struct Ctx {
     depth_equal: bool,
     /// Translucent pixels update the depth buffer.
     depth_update: bool,
+    /// Edge marking is on and the polygon is opaque: its outline pixels are flagged.
+    edge_mark: bool,
     /// Texture mapping is on and the polygon has a texture.
     textured: bool,
     fmt: u32,
@@ -186,6 +191,7 @@ impl Ctx {
             va: if poly_alpha == 0 { 31 } else { poly_alpha },
             depth_equal: attr & (1 << 14) != 0,
             depth_update: attr & (1 << 11) != 0,
+            edge_mark: dispcnt & (1 << 5) != 0 && !translucent(p, dispcnt),
             textured: dispcnt & 1 != 0 && mode != 3 && fmt != 0,
             fmt,
             base: (tex as usize & 0xFFFF) * 8,
@@ -202,6 +208,56 @@ impl Ctx {
 
 const ATTR_TRANSLUCENT: u32 = 1 << 6;
 const ATTR_STENCIL: u32 = 1 << 15;
+/// An opaque polygon's outline pixel, for edge marking.
+const ATTR_EDGE: u32 = 1 << 16;
+
+/// A translucent polygon (drawn after the opaque ones): alpha 1-30, or a translucent texture
+/// format (A3I5, A5I3) with texturing on.
+fn translucent(p: &Polygon, dispcnt: u32) -> bool {
+    let a = (p.attr >> 16) & 31;
+    let fmt = (p.tex >> 26) & 7;
+    (1..=30).contains(&a) || (dispcnt & 1 != 0 && (fmt == 1 || fmt == 6))
+}
+
+/// The rear plane's depth for a CLEAR_DEPTH value (GBATEK "DS 3D Rear-Plane").
+fn expand_depth(d: u32) -> u32 {
+    (d & 0x7FFF) * 0x200 + ((d & 0x7FFF) + 1) / 0x8000 * 0x1FF
+}
+
+/// Edge marking (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"), after every
+/// polygon is drawn: a flagged outline pixel takes EDGE_COLOR[id / 8] when one of its four
+/// neighbours has another polygon ID and the edge is nearer (depth less) than that neighbour.
+/// Outside the screen the neighbour is the rear plane (its polygon ID and depth). The colour
+/// replaces the pixel's (also over translucent pixels drawn later); its alpha stays.
+pub fn edge_mark(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) {
+    let rear_id = (regs.clear_color >> 24) & 63;
+    let rear_depth = expand_depth(regs.clear_depth as u32);
+    let at = |x: i32, y: i32| -> (u32, u32) {
+        if (0..W as i32).contains(&x) && (0..H as i32).contains(&y) {
+            let i = y as usize * W + x as usize;
+            (attr[i] & 63, depth[i])
+        } else {
+            (rear_id, rear_depth)
+        }
+    };
+    for y in 0..H as i32 {
+        for x in 0..W as i32 {
+            let i = y as usize * W + x as usize;
+            if attr[i] & ATTR_EDGE == 0 {
+                continue;
+            }
+            let (id, d) = (attr[i] & 63, depth[i]);
+            let marked = [(0, -1), (0, 1), (-1, 0), (1, 0)].iter().any(|&(dx, dy)| {
+                let (nid, nd) = at(x + dx, y + dy);
+                nid != id && d < nd
+            });
+            if marked {
+                let e = regs.edge_color[(id >> 3) as usize] as u32;
+                color[i] = pack([six(e), six(e >> 5), six(e >> 10)], alpha(color[i]));
+            }
+        }
+    }
+}
 
 pub struct Renderer<'a> {
     /// Snapshots of the texture image (512K) and texture palette (96K) regions (Vram::snapshot).
@@ -213,7 +269,8 @@ pub struct Renderer<'a> {
     y1: usize,
     pub color: &'a mut [u32],
     depth: &'a mut [u32],
-    /// Bits 0-5 the opaque polygon ID, 6 translucent written, 8-13 its polygon ID, 15 stencil.
+    /// Bits 0-5 the opaque polygon ID, 6 translucent written, 8-13 its polygon ID, 15 stencil,
+    /// 16 an edge-marking outline pixel.
     attr: &'a mut [u32],
     wbuffer: bool,
     dispcnt: u32,
@@ -291,7 +348,7 @@ impl<'a> Renderer<'a> {
     pub fn clear(&mut self) {
         let cc = self.regs.clear_color;
         let id = (cc >> 24) & 63;
-        let expand = |d: u32| (d & 0x7FFF) * 0x200 + ((d & 0x7FFF) + 1) / 0x8000 * 0x1FF;
+        let expand = expand_depth;
         if self.dispcnt & (1 << 14) != 0 {
             let ofs = self.regs.clear_ofs as usize;
             let (ox, oy) = (ofs & 0xFF, (ofs >> 8) & 0xFF);
@@ -318,12 +375,7 @@ impl<'a> Renderer<'a> {
     /// The order polygons are drawn in: opaque ones in order, then translucent ones (sorted by
     /// their top unless `manual`).
     pub fn order<'p>(polys: &'p [Polygon], manual: bool, dispcnt: u32) -> Vec<Ordered<'p>> {
-        let translucent = |p: &Polygon| {
-            let a = (p.attr >> 16) & 31;
-            let fmt = (p.tex >> 26) & 7;
-            (1..=30).contains(&a) || (dispcnt & 1 != 0 && (fmt == 1 || fmt == 6))
-        };
-        let (mut opaque, mut trans): (Vec<&Polygon>, Vec<&Polygon>) = polys.iter().partition(|p| !translucent(p));
+        let (mut opaque, mut trans): (Vec<&Polygon>, Vec<&Polygon>) = polys.iter().partition(|p| !translucent(p, dispcnt));
         let key = |p: &&Polygon| {
             let ys = p.verts[..p.n as usize].iter().map(|v| v.y);
             (ys.clone().max().unwrap_or(0), ys.min().unwrap_or(0))
@@ -388,9 +440,14 @@ impl<'a> Renderer<'a> {
             let (al, ar) = (lerp(il), lerp(ir));
             let d = Interp::diff(&al, &ar);
             let row = (y as usize - self.y0) * W;
+            // the outline: a span's ends, and pixels the row above or below does not cover
+            let near = |y: i32| span(v, y).map_or((0, 0), |s| (s.2, s.3));
+            let (above, below) = if ctx.edge_mark { (near(y - 1), near(y + 1)) } else { ((0, 0), (0, 0)) };
             for x in x0..x1 {
                 let t = (x as f64 + 0.5 - xl) / (xr - xl);
-                self.pixel(ctx, row + x as usize, &al, &d, t);
+                let edge = ctx.edge_mark
+                    && (x == x0 || x == x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
+                self.pixel(ctx, row + x as usize, &al, &d, t, edge);
             }
             covered += (x1 - x0).max(0) as usize;
         }
@@ -407,14 +464,14 @@ impl<'a> Renderer<'a> {
             let x = a.x + ((b.x - a.x) as f64 * t).round() as i32;
             let y = a.y + ((b.y - a.y) as f64 * t).round() as i32;
             if (0..W as i32).contains(&x) && (self.y0 as i32..self.y1 as i32).contains(&y) {
-                self.pixel(ctx, (y as usize - self.y0) * W + x as usize, &ia, &d, t);
+                self.pixel(ctx, (y as usize - self.y0) * W + x as usize, &ia, &d, t, ctx.edge_mark);
             }
         }
     }
 
     /// The pixel at index `i`, its attributes at `a + d * t` (each computed only when needed).
     #[inline]
-    fn pixel(&mut self, ctx: &Ctx, i: usize, a: &Interp, d: &Interp, t: f64) {
+    fn pixel(&mut self, ctx: &Ctx, i: usize, a: &Interp, d: &Interp, t: f64, edge: bool) {
         let inv_w = a.inv_w + d.inv_w * t;
         let depth = if self.wbuffer {
             ((1.0 / inv_w).clamp(0.0, 16_777_215.0)) as u32
@@ -455,7 +512,7 @@ impl<'a> Renderer<'a> {
         if a == 31 {
             self.color[i] = pack(c, 31);
             self.depth[i] = depth;
-            self.attr[i] = id;
+            self.attr[i] = id | if edge { ATTR_EDGE } else { 0 };
         } else {
             let at_ = self.attr[i];
             if at_ & ATTR_TRANSLUCENT != 0 && (at_ >> 8) & 63 == id {
@@ -473,7 +530,7 @@ impl<'a> Renderer<'a> {
             if ctx.depth_update {
                 self.depth[i] = depth;
             }
-            self.attr[i] = (at_ & 63) | ATTR_TRANSLUCENT | id << 8;
+            self.attr[i] = (at_ & (63 | ATTR_EDGE)) | ATTR_TRANSLUCENT | id << 8;
         }
     }
 

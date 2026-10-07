@@ -130,6 +130,10 @@ fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
             run(list);
         }
     });
+    // edge marking needs the neighbouring rows, so it runs once every chunk is drawn
+    if regs.dispcnt & (1 << 5) != 0 {
+        render::edge_mark(&mut j.frame, &j.depth, &j.attr, regs);
+    }
 }
 
 /// Apple platforms: ask for the performance cores on a render thread, as the frontends do for
