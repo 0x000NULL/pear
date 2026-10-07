@@ -648,8 +648,9 @@ impl System {
                     io.postflg = keep | (v as u8 & if who == Who::Arm9 { 3 } else { 1 });
                 }
                 if who == Who::Arm7 && mask & 0xFF00 != 0 {
-                    // HALTCNT: mode 2 = halt until an interrupt (sleep and GBA mode later).
-                    if (v >> 14) & 3 == 2 {
+                    // HALTCNT: mode 2 = halt, mode 3 = sleep; both wait for an enabled interrupt
+                    // (sleep's wake-up sources, the lid among them, are IRQs too). GBA mode: never.
+                    if (v >> 14) & 3 >= 2 {
                         self.halted7 = true;
                     }
                 }

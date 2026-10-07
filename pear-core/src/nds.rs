@@ -199,6 +199,24 @@ impl Nds {
         self.sys.spi.touch = at.map(|(x, y)| (x, y.min(191)));
     }
 
+    /// Close or open the lid (GBATEK "DS Keypad": EXTKEYIN bit 7, 1 = closed). Opening it raises
+    /// the ARM7's "screens unfolding" IRQ (IF bit 22), which wakes a game that slept on closing.
+    pub fn set_lid(&mut self, closed: bool) {
+        let was = self.sys.extkeyin & 0x80 != 0;
+        if closed {
+            self.sys.extkeyin |= 0x80;
+        } else {
+            self.sys.extkeyin &= !0x80;
+            if was {
+                self.sys.io7.if_ |= crate::io::IRQ_UNFOLD;
+            }
+        }
+    }
+
+    pub fn lid_closed(&self) -> bool {
+        self.sys.extkeyin & 0x80 != 0
+    }
+
     /// Set the pressed buttons: the 12-bit Fruit Basket mask (A B Select Start Right Left Up
     /// Down R L X Y, bits 0-11, 1 = pressed).
     pub fn set_buttons(&mut self, mask: u16) {

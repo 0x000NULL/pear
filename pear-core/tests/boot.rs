@@ -235,3 +235,23 @@ fn vblank_flag_and_frame_rate() {
     assert_eq!(nds.sys.vcount, 262);
     assert!((pear_core::nds::frame_rate() - 59.8261).abs() < 0.001);
 }
+
+/// The lid (GBATEK "DS Keypad"): EXTKEYIN bit 7 reads 1 while closed; opening raises the ARM7's
+/// IF bit 22 ("screens unfolding"), closing does not.
+#[test]
+fn lid_sets_the_hinge_bit_and_opening_raises_the_unfold_irq() {
+    let mut nds = Nds::new(RomSpec::hello().build()).unwrap();
+    let ext = |n: &mut Nds| n.sys.io_read16(Who::Arm7, 0x0400_0136);
+    assert_eq!(ext(&mut nds) & 0x80, 0, "open at power-on");
+    nds.sys.io7.if_ = 0;
+    nds.set_lid(true);
+    assert_eq!(ext(&mut nds) & 0x80, 0x80);
+    assert!(nds.lid_closed());
+    assert_eq!(nds.sys.io7.if_ & (1 << 22), 0, "closing raises nothing");
+    nds.set_lid(false);
+    assert_eq!(ext(&mut nds) & 0x80, 0);
+    assert_eq!(nds.sys.io7.if_ & (1 << 22), 1 << 22);
+    nds.sys.io7.if_ = 0;
+    nds.set_lid(false);
+    assert_eq!(nds.sys.io7.if_, 0, "only a closed-to-open edge");
+}

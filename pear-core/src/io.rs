@@ -10,6 +10,8 @@ pub const IRQ_VBLANK: u32 = 1 << 0;
 pub const IRQ_HBLANK: u32 = 1 << 1;
 pub const IRQ_VCOUNT: u32 = 1 << 2;
 pub const IRQ_IPCSYNC: u32 = 1 << 16;
+/// NDS7 only: screens unfolding (the lid opened).
+pub const IRQ_UNFOLD: u32 = 1 << 22;
 
 /// Size of the fallback register store (4000000h-4001FFFh).
 const STORE: usize = 0x2000;
