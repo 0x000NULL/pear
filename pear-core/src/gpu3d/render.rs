@@ -115,16 +115,21 @@ fn floor_i32(x: f64) -> i32 {
 
 /// Row `y` of a convex polygon: the left and right edge crossings at the row's centre (x, and
 /// the crossed edge with its parameter) and the pixel range [x0, x1) whose centres lie in
-/// [left, right), clipped to the screen; None when the row is not crossed.
+/// [left, right), clipped to the screen; None when the row is not crossed. That is a "small"
+/// polygon (GBATEK "Polygon Size"), its lower and right edges excluded. A `full` one also gets
+/// its bottom vertex's row, crossed on the vertex line itself, and the pixel each sloped right
+/// edge passes through (vertical right edges stay excluded); see `full_size`.
 #[allow(clippy::type_complexity)]
-fn span(v: &[Vertex], y: i32) -> Option<(f64, f64, i32, i32, (usize, f64), (usize, f64))> {
-    let yc = y as f64 + 0.5;
+fn span(v: &[Vertex], y: i32, full: bool) -> Option<(f64, f64, i32, i32, (usize, f64), (usize, f64))> {
+    let bottom = full && v.iter().map(|v| v.y).max() == Some(y);
+    let yc = if bottom { y as f64 } else { y as f64 + 0.5 };
     let mut left: Option<(f64, (usize, f64))> = None;
     let mut right: Option<(f64, (usize, f64))> = None;
     for i in 0..v.len() {
         let (a, b) = (&v[i], &v[(i + 1) % v.len()]);
         let (ya, yb) = (a.y as f64, b.y as f64);
-        if (yc < ya.min(yb)) || (yc >= ya.max(yb)) || ya == yb {
+        let below = if bottom { yc > ya.max(yb) } else { yc >= ya.max(yb) };
+        if (yc < ya.min(yb)) || below || ya == yb {
             continue;
         }
         let t = (yc - ya) / (yb - ya);
@@ -137,19 +142,38 @@ fn span(v: &[Vertex], y: i32) -> Option<(f64, f64, i32, i32, (usize, f64), (usiz
         }
     }
     let (Some((xl, il)), Some((xr, ir))) = (left, right) else { return None };
-    if xr <= xl {
+    if xr < xl || (xr == xl && !full) {
         return None;
     }
+    let (a, b) = (&v[ir.0], &v[(ir.0 + 1) % v.len()]);
     let x0 = ((xl - 0.5).ceil() as i32).max(0);
-    let x1 = ((xr - 0.5).ceil() as i32).min(W as i32);
-    Some((xl, xr, x0, x1, il, ir))
+    let x1 = if full && a.x != b.x { xr.floor() as i32 + 1 } else { (xr - 0.5).ceil() as i32 };
+    Some((xl, xr, x0, x1.min(W as i32), il, ir))
+}
+
+/// The last row (exclusive) a polygon's fill reaches: a full-size polygon also covers its
+/// bottom vertex's row.
+fn fill_end(v: &[Vertex], full: bool) -> i32 {
+    v.iter().map(|v| v.y).max().unwrap() + full as i32
+}
+
+/// GBATEK "Polygon Size": opaque polygons are drawn small (lower and right edges excluded)
+/// unless edge marking or anti-aliasing is on; translucent ones are drawn full size unless alpha
+/// blending is off. GBATEK gives no rule for which pixels the extra edges cover; Pear's reading
+/// is in `span`.
+fn full_size(p: &Polygon, dispcnt: u32) -> bool {
+    if translucent(p, dispcnt) {
+        dispcnt & (1 << 3) != 0
+    } else {
+        dispcnt & (3 << 4) != 0
+    }
 }
 
 /// Whether the fill covers a pixel centre in rows [ya, yb).
-fn covers_any(v: &[Vertex], ya: usize, yb: usize) -> bool {
+fn covers_any(v: &[Vertex], ya: usize, yb: usize, full: bool) -> bool {
     let ymin = v.iter().map(|v| v.y).min().unwrap().max(ya as i32);
-    let ymax = v.iter().map(|v| v.y).max().unwrap().min(yb as i32);
-    (ymin..ymax).any(|y| span(v, y).is_some_and(|(_, _, x0, x1, _, _)| x1 > x0))
+    let ymax = fill_end(v, full).min(yb as i32);
+    (ymin..ymax).any(|y| span(v, y, full).is_some_and(|(_, _, x0, x1, _, _)| x1 > x0))
 }
 
 /// A polygon in drawing order, with the rows its vertices span (inclusive).
@@ -171,6 +195,8 @@ struct Ctx {
     depth_update: bool,
     /// Edge marking is on and the polygon is opaque: its outline pixels are flagged.
     edge_mark: bool,
+    /// Drawn at full size, lower and sloped right edges included (`full_size`).
+    full: bool,
     /// POLYGON_ATTR.15 as an attribute-buffer bit (ATTR_FOG or 0).
     fog: u32,
     /// Texture mapping is on and the polygon has a texture.
@@ -201,6 +227,7 @@ impl Ctx {
             depth_equal: attr & (1 << 14) != 0,
             depth_update: attr & (1 << 11) != 0,
             edge_mark: dispcnt & (1 << 5) != 0 && !translucent(p, dispcnt),
+            full: full_size(p, dispcnt),
             fog: if attr & (1 << 15) != 0 { ATTR_FOG } else { 0 },
             textured: dispcnt & 1 != 0 && mode != 3 && fmt != 0,
             fmt,
@@ -478,7 +505,7 @@ impl<'a> Renderer<'a> {
         let v = &p.verts[..n];
         // the edges are drawn instead when the fill covers no pixel centre anywhere (not just
         // in this band)
-        let drawn = ctx.poly_alpha != 0 && (self.fill(&ctx, v) > 0 || covers_any(v, 0, self.y0) || covers_any(v, self.y1, H));
+        let drawn = ctx.poly_alpha != 0 && (self.fill(&ctx, v) > 0 || covers_any(v, 0, self.y0, ctx.full) || covers_any(v, self.y1, H, ctx.full));
         if ctx.poly_alpha == 0 || !drawn {
             // wire-frames, and polygons too thin to cover a pixel centre: their edges
             for i in 0..n {
@@ -490,23 +517,25 @@ impl<'a> Renderer<'a> {
     /// Scanline fill of a convex polygon over this renderer's rows; returns the pixels covered.
     fn fill(&mut self, ctx: &Ctx, v: &[Vertex]) -> usize {
         let ymin = v.iter().map(|v| v.y).min().unwrap().max(self.y0 as i32);
-        let ymax = v.iter().map(|v| v.y).max().unwrap().min(self.y1 as i32);
+        let ymax = fill_end(v, ctx.full).min(self.y1 as i32);
         let mut ia = [Interp::default(); 10];
         for (d, s) in ia.iter_mut().zip(v) {
             *d = Interp::at(s);
         }
         let mut covered = 0;
         for y in ymin..ymax {
-            let Some((xl, xr, x0, x1, il, ir)) = span(v, y) else { continue };
+            let Some((xl, xr, x0, x1, il, ir)) = span(v, y, ctx.full) else { continue };
             let lerp = |(i, t): (usize, f64)| Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
             let (al, ar) = (lerp(il), lerp(ir));
             let d = Interp::diff(&al, &ar);
             let row = (y as usize - self.y0) * W;
             // the outline: a span's ends, and pixels the row above or below does not cover
-            let near = |y: i32| span(v, y).map_or((0, 0), |s| (s.2, s.3));
+            let near = |y: i32| span(v, y, ctx.full).map_or((0, 0), |s| (s.2, s.3));
             let (above, below) = if ctx.edge_mark { (near(y - 1), near(y + 1)) } else { ((0, 0), (0, 0)) };
             for x in x0..x1 {
-                let t = (x as f64 + 0.5 - xl) / (xr - xl);
+                // full size: a tip row can be zero wide, and a sloped right edge's pixel centre can lie
+                // past the crossing; both take the crossing's attributes (a no-op for small polygons)
+                let t = if xr > xl { ((x as f64 + 0.5 - xl) / (xr - xl)).min(1.0) } else { 0.0 };
                 let edge = ctx.edge_mark
                     && (x == x0 || x == x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
                 self.pixel(ctx, row + x as usize, &al, &d, t, edge);
@@ -714,6 +743,25 @@ impl<'a> Renderer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn polygon_size_small_and_full() {
+        let at = |x, y| Vertex { x, y, ..Default::default() };
+        // a diamond: tip rows, sloped right edges
+        let d = [at(160, 99), at(130, 129), at(160, 159), at(190, 129)];
+        let row = |y, full| span(&d, y, full).map(|s| (s.2, s.3));
+        assert_eq!(row(159, false), None);
+        assert_eq!(row(159, true), Some((160, 161)), "the bottom vertex's row");
+        assert_eq!(row(129, false), Some((130, 189)));
+        assert_eq!(row(129, true), Some((130, 190)), "the sloped right edge's pixel");
+        assert_eq!(fill_end(&d, false), 159);
+        assert_eq!(fill_end(&d, true), 160);
+        // a square: the bottom row comes back, the vertical right edge stays out
+        let s = [at(40, 40), at(40, 48), at(48, 48), at(48, 40)];
+        assert_eq!(span(&s, 48, false).map(|s| (s.2, s.3)), None);
+        assert_eq!(span(&s, 48, true).map(|s| (s.2, s.3)), Some((40, 48)));
+        assert_eq!(span(&s, 44, true).map(|s| (s.2, s.3)), Some((40, 48)));
+    }
 
     #[test]
     fn round_and_floor_match_the_standard_library() {

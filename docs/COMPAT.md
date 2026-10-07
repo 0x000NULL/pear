@@ -147,7 +147,32 @@ Two choices GBATEK leaves open, made here:
 Neither shows at the opaque outlines of Diamond's overworld, the only title in the survey that
 uses edge marking (1499 frames).
 
-Not yet (M8): fog, anti-aliasing, exact fill and edge rules, the clear image,
+**Fog (M8).** GBATEK's density table:
+- 32 boundaries at FOG_OFFSET + FOG_STEP·(n+1), compared with depth >> 9, where FOG_STEP = 400h >> DISP3DCNT.8-11.
+- Linear between boundaries; 127 counts as 128.
+- The alpha-only mode, and the first region's fog alpha of 31.
+- The fog flag comes from the rear plane, is replaced by opaque polygons and is ANDed by translucent ones.
+
+The gx3d test ROM's fog page was checked value by value against GBATEK. No commercial title in the survey sets a fog flag.
+
+**Polygon size (M8).** GBATEK "Polygon Size" draws two classes:
+- Small, with lower and right edges excluded: opaque polygons without edge marking and AA, and translucent ones with alpha blending off.
+- Full size, everything else.
+
+GBATEK does not say which pixels the extra edges are. The choice below is **Pear's reading,
+with no hardware reference.** Every pinned hash of a title that uses AA or translucent polygons
+depends on it: NSMB, Diamond, Layton, JFA, and Dialga's title. All of it is in `span`
+(`pear-core/src/gpu3d/render.rs`):
+- Small is the plain fill: pixel centres inside [left, right), rows whose centre lies between the top and bottom vertex.
+- Full adds the bottom vertex's row, sampled on that vertex line itself, so a quad gains its last row and a pointed tip gains its tip pixel.
+- Full also adds the pixel that each sloped right edge passes through.
+- Vertical right edges stay excluded in both classes, as GBATEK says.
+
+gx3d pages 6 and 7 show the same scene small and full. Full size re-pinned 18 commercial shots
+after review. In Diamond's tiled rooms, a tile's new bottom row overlaps the next tile's top row,
+and the polygon drawn first keeps it (depth-less): GBATEK's "connected polygons" case.
+
+Not yet (M8): anti-aliasing, exact fill and edge rules, the clear image,
 command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
 
 **Timing-sensitive checkpoints.** Before M7 every command was taken at once and GXSTAT always

@@ -162,16 +162,19 @@ shot = [
 
 # gx3d: the 3D engine's per-frame effects (M8), one page per 40 frames, labelled on the bottom
 # screen. Fog densities and toon/highlight intensities checked numerically against GBATEK, and
-# page 0's edge outlines by pixel count, before pinning. Pages 5-7 (anti-aliasing, polygon size)
-# are pinned at their own M8 steps.
+# page 0's edge outlines by pixel count, before pinning; pages 6-7 (polygon size) by measured
+# extents. Page 5 (anti-aliasing) is pinned at its own M8 step. Pages 0 and 2 draw full-size
+# polygons (edge marking; blended translucency), so they move with any change to span().
 [[rom]]
 name = "gx3d"
 path = "built/gx3d.nds"
-frames = 200
+frames = 320
 shot = [
-    { frame = 30, name = "edge", top = "22dc9790cc3b911c", bottom = "9eadfc52cda49315" },
+    { frame = 30, name = "edge", top = "3d5e82fe20e650c6", bottom = "9eadfc52cda49315" },
     { frame = 70, name = "fog", top = "9f683d1dd401c99f" },
-    { frame = 110, name = "translucency", top = "8be0bc59771b5751" },
+    { frame = 110, name = "translucency", top = "4ad68879a4429e7a" },
     { frame = 150, name = "toon", top = "e9639e2878eafb24" },
     { frame = 190, name = "highlight", top = "a4bc4d97536ba8f6" },
+    { frame = 270, name = "size-small", top = "fece6807cb6f5596" },
+    { frame = 310, name = "size-full", top = "15a43e6383eb0552" },
 ]
