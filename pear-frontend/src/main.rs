@@ -12,7 +12,8 @@
 //! `--headless --frames N [--input s.toml] [--dump-top a.png] [--dump-bottom b.png]
 //! [--dump-wav s.wav] rom.nds` runs without a window and prints the frame hash (`pear-test`'s;
 //! exit code 0, or 2 on an error); `--bench N [--input s.toml] rom.nds` measures the core's speed
-//! in one line: `bench <title> frames=N fps=F speed=Sx worst=Wms hash=H`.
+//! in one line: `bench <title> frames=N fps=F speed=Sx worst=Wms worst60=Wms hash=H` (worst60: the
+//! slowest frame after the first 60, i.e. steady play without the game's boot-time loading).
 //!
 //! Default keys: X=A Z=B S=X A=Y Q=L W=R RShift=Select Enter=Start arrows=D-pad; the mouse on
 //! the bottom screen is the stylus. Esc pause; F5 save state; F7 load state; Tab fast forward;
@@ -94,30 +95,36 @@ fn headless(cli: &Cli) -> Result<()> {
 }
 
 /// `--bench N`: N frames unpaced (sound drained every frame, as when playing), then one line:
-/// title, frames, emulated fps, speed against the DS, the worst frame time, the frame hash.
+/// title, frames, emulated fps, speed against the DS, the worst frame time (overall and after
+/// frame 60), the frame hash.
 fn bench(cli: &Cli) -> Result<()> {
     let rom = cli.rom.as_ref().ok_or_else(|| anyhow!("--bench needs a ROM"))?;
     let frames = cli.bench.unwrap_or(600);
     let mut nds = pear_test::open(rom)?;
     let script = input_script(cli)?;
     let mut sound = Vec::new();
-    let mut worst = 0f64;
+    let (mut worst, mut worst60) = (0f64, 0f64);
     let t0 = Instant::now();
     let mut last = t0;
-    pear_test::run_with_input(&mut nds, &script, frames, |_, n| {
+    pear_test::run_with_input(&mut nds, &script, frames, |f, n| {
         n.drain_audio(&mut sound);
         sound.clear();
         let now = Instant::now();
-        worst = worst.max((now - last).as_secs_f64());
+        let dt = (now - last).as_secs_f64();
+        worst = worst.max(dt);
+        if f > 60 {
+            worst60 = worst60.max(dt);
+        }
         last = now;
     })?;
     let dt = t0.elapsed().as_secs_f64();
     let title = rom.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     println!(
-        "bench {title:?} frames={frames} fps={:.1} speed={:.2}x worst={:.2}ms hash={:016x}",
+        "bench {title:?} frames={frames} fps={:.1} speed={:.2}x worst={:.2}ms worst60={:.2}ms hash={:016x}",
         frames as f64 / dt,
         frames as f64 / dt / config::fps(),
         worst * 1000.0,
+        worst60 * 1000.0,
         pear_test::frame_hash(&nds)
     );
     Ok(())
