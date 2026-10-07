@@ -1,6 +1,7 @@
 """Pear's files for the Fruit Basket site (projects.ethanaldrich.net/site/fruit-basket/pear/).
 
 usage: python scripts/site-data.py [--out target/site/pear] [--no-build] [--compat-only]
+       python scripts/site-data.py --self-test
 
 Writes, like Crabapple's:
 - pear-win-x64-nightly.zip   the player built from HEAD with `--profile dist`, packaged as
@@ -14,7 +15,8 @@ the zip to the site's publish-build.sh), then build, sign and deploy there.
 
 compat.txt. Each [[title]] of tests/compat.toml (pinned, reviewed checkpoints) has its status and
 note in STATUS below; a new entry without one is an error, so every row is a decision. Entries
-for the same game (jfa and jfa-touch, say) are one row, at the best status any of them reached.
+for the same game (jfa, jfa-touch and jfa-save, say) are one row, at the best status any of them
+reached, with the notes of every entry at that status joined in file order.
 The title is the launcher's display_title of the No-Intro file name. The serial is the
 cartridge's 4-character game code (header offset 0Ch), read from the dump in PEAR_ROMS when it is
 set (read only); without it the serial is left empty. The status words are the launcher's:
@@ -35,6 +37,7 @@ STATUS = {
     "ecclesia": ("boots", "intro cutscene"),
     "jfa": ("in-game", "the dream sequence"),
     "jfa-touch": ("in-game", "Episode 1 trial by touch: cross-examination, Press, the Court Record"),
+    "jfa-save": ("in-game", "Episode 1 played to its first save, which continues after a reboot"),
     "diamond": ("menus", "new-game intro"),
     "diamond-save": ("in-game", "Twinleaf Town; saves, and continues after a reboot"),
     "nsmb": ("menus", "file select"),
@@ -81,21 +84,41 @@ def serial(file_name):
     return code.decode("ascii") if len(code) == 4 and code.isalnum() else ""
 
 
-def compat_rows():
-    with open(os.path.join(root, "tests", "compat.toml"), "rb") as f:
-        titles = tomllib.load(f)["title"]
-    missing = [t["name"] for t in titles if t["name"] not in STATUS]
+def compat_rows(titles=None, status=STATUS):
+    if titles is None:
+        with open(os.path.join(root, "tests", "compat.toml"), "rb") as f:
+            titles = tomllib.load(f)["title"]
+    missing = [t["name"] for t in titles if t["name"] not in status]
     if missing:
         sys.exit(f"no STATUS entry for {', '.join(missing)}: add one in scripts/site-data.py")
     best = {}
     for t in titles:
-        status, note = STATUS[t["name"]]
+        st, note = status[t["name"]]
         title = display_title(t["file"])
         key = norm(title)
-        # equal status: the later entry (deeper checkpoints come later in the file) wins
-        if key not in best or RANK[status] >= RANK[best[key][2]]:
-            best[key] = (title, serial(t["file"]), status, note)
-    return sorted(best.values(), key=lambda r: (-RANK[r[2]], r[0].lower()))
+        if key not in best or RANK[st] > RANK[best[key][2]]:
+            best[key] = (title, serial(t["file"]), st, [note])
+        elif RANK[st] == RANK[best[key][2]] and note not in best[key][3]:
+            # several entries at the best status: every note, in file order
+            best[key][3].append(note)
+    rows = [(title, code, st, "; ".join(notes)) for title, code, st, notes in best.values()]
+    return sorted(rows, key=lambda r: (-RANK[r[2]], r[0].lower()))
+
+
+def self_test():
+    """The merge rules, and that a title without a STATUS row is an error."""
+    f = "Game, The (USA).nds"
+    titles = [{"name": "a", "file": f}, {"name": "b", "file": f}, {"name": "c", "file": f}]
+    status = {"a": ("menus", "menu"), "b": ("in-game", "level 1"), "c": ("in-game", "level 2")}
+    assert compat_rows(titles, status) == [("The Game", "", "in-game", "level 1; level 2")], compat_rows(titles, status)
+    try:
+        compat_rows(titles + [{"name": "d", "file": f}], status)
+    except SystemExit as e:
+        assert "no STATUS entry for d" in str(e)
+    else:
+        raise AssertionError("a title without STATUS must be an error")
+    compat_rows()  # every real compat.toml title has its row
+    print("site-data self-test: ok")
 
 
 def git(*args):
@@ -129,7 +152,10 @@ def main():
     ap.add_argument("--out", default=os.path.join(root, "target", "site", "pear"))
     ap.add_argument("--no-build", action="store_true", help="package the existing target/dist/pear.exe")
     ap.add_argument("--compat-only", action="store_true", help="write compat.txt only")
+    ap.add_argument("--self-test", action="store_true", help="check the compat.txt rules, write nothing")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     os.makedirs(a.out, exist_ok=True)
     rows = compat_rows()
     with open(os.path.join(a.out, "compat.txt"), "w", encoding="utf-8", newline="\n") as f:
