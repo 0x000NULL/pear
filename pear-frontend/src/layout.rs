@@ -11,13 +11,11 @@
 //! `swap` exchanges the screens' places; `rotation` turns the canvas clockwise (for books held
 //! sideways, e.g. 1 = a quarter turn).
 
-// The window uses it as the M4 frontend lands; until then only the tests do.
-#![cfg_attr(not(test), allow(dead_code))]
-
 pub const SW: usize = pear_core::SCREEN_W;
 pub const SH: usize = pear_core::SCREEN_H;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Layout {
     #[default]
     Vertical,
@@ -36,10 +34,6 @@ impl Layout {
             Layout::Hybrid => "hybrid",
             Layout::Single => "single",
         }
-    }
-
-    pub fn from_name(s: &str) -> Option<Layout> {
-        Layout::ALL.into_iter().find(|l| l.name() == s)
     }
 
     pub fn next(self) -> Layout {
@@ -303,10 +297,8 @@ mod tests {
     }
 
     #[test]
-    fn layout_names_round_trip() {
-        for l in Layout::ALL {
-            assert_eq!(Layout::from_name(l.name()), Some(l));
-        }
+    fn layouts_cycle_in_order() {
+        assert_eq!(Layout::Vertical.next(), Layout::Horizontal);
         assert_eq!(Layout::Single.next(), Layout::Vertical);
     }
 }

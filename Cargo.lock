@@ -1155,10 +1155,19 @@ dependencies = [
  "basket-app",
  "basket-build",
  "basket-ui",
+ "chrono",
  "clap",
+ "dirs",
+ "gilrs",
+ "minifb",
  "pear-core",
  "pear-test",
  "png",
+ "serde",
+ "tiny-skia",
+ "toml",
+ "windows-sys",
+ "zip",
 ]
 
 [[package]]

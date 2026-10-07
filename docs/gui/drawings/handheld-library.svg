@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="436" height="360" viewBox="0 0 436 360" fill="none" stroke="#1A1A1A" stroke-width="1.5">
+  <!-- Library, right column: the console, open. Layering, back to front: the inserted cartridge
+       (drawn by the app at x=143 y=0, 150x84, label strip from y=21; the upper shell hides it
+       below y=56), then this drawing, then the game picture (the top screen) at x=90 y=72,
+       256x192, 1x, with a 1.5px ink outline. Keycaps are placed by the app: "X" beside the A
+       button at (362,311) in spot, "Z" beside the B button at (362,335). The A button's ring is
+       the screen's selection mark. A pair of screens, narrow over wide, hinged at the waist
+       (docs/branding); the lower shell shows only its top: the pad and the face buttons.
+       Same line style as Olive's handheld (docs/gui/drawings there). -->
+  <rect x="78" y="56" width="280" height="222" rx="12" fill="#F4EFE3"/>
+  <rect x="84" y="66" width="268" height="204" rx="6" fill="#E7E0CF"/>
+  <rect x="70" y="278" width="296" height="12" rx="6" fill="#E7E0CF"/>
+  <rect x="70" y="290" width="296" height="68" rx="12" fill="#F4EFE3"/>
+  <path d="M104 304h8v8h8v8h-8v8h-8v-8h-8v-8h8z"/>
+  <circle cx="330" cy="304" r="7"/>
+  <circle cx="346" cy="320" r="7" stroke="#C8322A" stroke-width="3"/>
+  <circle cx="330" cy="336" r="7"/>
+  <circle cx="314" cy="320" r="7"/>
+  <rect x="190" y="342" width="18" height="6" rx="3"/>
+  <rect x="228" y="342" width="18" height="6" rx="3"/>
+</svg>
