@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.1 — unreleased
+## v0.1.1 — 2026-10-07
 
 Speed. Every picture and sound is unchanged from v0.1.0 (the same frame hashes everywhere); the
 same games simply need less time per frame, which is what the iPhone and Android apps need.
