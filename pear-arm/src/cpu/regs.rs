@@ -15,6 +15,8 @@ pub const FLAG_N: u32 = 1 << 31;
 pub const FLAG_Z: u32 = 1 << 30;
 pub const FLAG_C: u32 = 1 << 29;
 pub const FLAG_V: u32 = 1 << 28;
+/// Sticky saturation flag (ARMv5TE).
+pub const FLAG_Q: u32 = 1 << 27;
 pub const FLAG_I: u32 = 1 << 7;
 pub const FLAG_F: u32 = 1 << 6;
 pub const FLAG_T: u32 = 1 << 5;

@@ -126,3 +126,69 @@ pub fn header_line(path: &Path, nds: &Nds) -> String {
         if h.header_crc == h.header_crc_calc { "ok" } else { "BAD" },
     )
 }
+
+/// An input script: buttons held from frame `at` (0-based, the frame they are held during) for
+/// `frames` frames.
+///
+/// ```toml
+/// [[step]]
+/// at = 30
+/// buttons = ["START"]
+/// frames = 2
+/// ```
+#[derive(serde::Deserialize, Default, Clone)]
+pub struct InputScript {
+    #[serde(default)]
+    pub step: Vec<Step>,
+}
+
+#[derive(serde::Deserialize, Clone)]
+pub struct Step {
+    pub at: u32,
+    pub buttons: Vec<String>,
+    #[serde(default = "one")]
+    pub frames: u32,
+}
+
+fn one() -> u32 {
+    1
+}
+
+impl InputScript {
+    pub fn load(path: &Path) -> anyhow::Result<InputScript> {
+        let text = std::fs::read_to_string(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+        Ok(toml::from_str(&text)?)
+    }
+
+    /// The Fruit Basket button mask held during frame `frame`.
+    pub fn buttons(&self, frame: u32) -> anyhow::Result<u16> {
+        let mut held = 0;
+        for s in &self.step {
+            if frame >= s.at && frame < s.at + s.frames {
+                for b in &s.buttons {
+                    held |= button_bit(b).ok_or_else(|| anyhow::anyhow!("unknown button {b}"))?;
+                }
+            }
+        }
+        Ok(held)
+    }
+}
+
+/// The 12-bit Fruit Basket mask: A B Select Start Right Left Up Down R L X Y (bits 0-11).
+pub fn button_bit(name: &str) -> Option<u16> {
+    let i = ["A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L", "X", "Y"]
+        .iter()
+        .position(|&n| n.eq_ignore_ascii_case(name))?;
+    Some(1 << i)
+}
+
+/// Runs `frames` frames with an input script, calling `each(frame_number, nds)` after each one
+/// (frame numbers start at 1).
+pub fn run_with_input(nds: &mut Nds, script: &InputScript, frames: u32, mut each: impl FnMut(u32, &mut Nds)) -> anyhow::Result<()> {
+    for f in 0..frames {
+        nds.set_buttons(script.buttons(f)?);
+        nds.run_frame();
+        each(f + 1, nds);
+    }
+    Ok(())
+}

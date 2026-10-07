@@ -31,7 +31,7 @@ fn decoder_classifies_every_group() {
         (0xEA00_0000, ArmOp::Branch),           // b
         (0xEB00_0000, ArmOp::Branch),           // bl
         (0xEF00_0004, ArmOp::Swi),              // swi 4
-        (0xEE00_0010, ArmOp::Undefined),        // mcr (coprocessor)
+        (0xEE00_0010, ArmOp::CoprocReg),        // mcr (Undefined unless the bus has the coprocessor)
         (0xED00_0000, ArmOp::Undefined),        // stc (coprocessor)
         (0xE600_0010, ArmOp::Undefined),        // explicit undefined space
     ];

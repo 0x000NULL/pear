@@ -36,6 +36,15 @@ pub trait Bus {
     fn seq_break(&self, _addr: u32) -> bool {
         false
     }
+    /// MRC from coprocessor `cp`: `Some(value)`, or `None` when no such coprocessor register
+    /// exists (the CPU takes the Undefined instruction exception). Default: no coprocessors.
+    fn cp_read(&mut self, _cp: u32, _op1: u32, _crn: u32, _crm: u32, _op2: u32) -> Option<u32> {
+        None
+    }
+    /// MCR to coprocessor `cp`; false = no such coprocessor register (Undefined instruction).
+    fn cp_write(&mut self, _cp: u32, _op1: u32, _crn: u32, _crm: u32, _op2: u32, _v: u32) -> bool {
+        false
+    }
     /// Service `swi num` in HLE. Returns false if the CPU must take the real SWI exception.
     fn swi_hle(&mut self, _num: u8, _regs: &mut Regs) -> bool {
         false

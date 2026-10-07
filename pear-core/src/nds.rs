@@ -67,6 +67,9 @@ impl Nds {
     pub fn run_frame(&mut self) {
         for line in 0..LINES {
             self.begin_line(line);
+            if line == SCREEN_H as u16 {
+                crate::video::render(&self.sys, &mut self.top, &mut self.bottom);
+            }
             let t9 = self.sys.cycles9 + ARM9_CYCLES_PER_LINE;
             let t7 = self.sys.cycles7 + ARM7_CYCLES_PER_LINE;
             self.run_until(t9, t7);

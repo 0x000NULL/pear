@@ -383,12 +383,15 @@ impl Cpu {
 
     /// Block transfer shared by ARM LDM/STM and THUMB LDMIA/STMIA/PUSH/POP.
     ///
-    /// Semantics (GBATEK "Block Data Transfer", ARMv4 column): registers are always processed
-    /// from the lowest address upwards; an empty list transfers R15 and moves the base by 0x40;
-    /// STM with the base in the list stores the old base if it is the first register, otherwise
-    /// the new one; LDM with the base in the list lets the loaded value win over writeback; with
-    /// `user_bank` set, registers are the User-mode bank (S bit without PC in list); with
-    /// `restore_cpsr` set, CPSR = SPSR when PC is loaded (S bit with PC in list).
+    /// Semantics (GBATEK "Block Data Transfer"): registers are always processed from the lowest
+    /// address upwards; with `user_bank` set, registers are the User-mode bank (S bit without PC
+    /// in list); with `restore_cpsr` set, CPSR = SPSR when PC is loaded (S bit with PC in list).
+    /// ARMv4: an empty list transfers R15 and moves the base by 0x40; STM with the base in the
+    /// list stores the old base if it is the first register, otherwise the new one; LDM with the
+    /// base in the list lets the loaded value win over writeback; a loaded PC keeps the state.
+    /// ARMv5: an empty list transfers nothing (the base still moves by 0x40); STM always stores
+    /// the old base; ARM LDM writes back if the base is the only register or not the last one
+    /// (Thumb LDM/POP never does); a loaded PC takes bit 0 as the Thumb bit.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn block_transfer<B: Bus>(
         &mut self,
@@ -403,12 +406,17 @@ impl Cpu {
         restore_cpsr: bool,
     ) {
         let base = self.regs.r[rn];
-        let count = if rlist == 0 {
-            rlist = 1 << 15;
+        let v5 = self.arch == Arch::V5TE;
+        let empty = rlist == 0;
+        let count = if empty {
+            if !v5 {
+                rlist = 1 << 15;
+            }
             16
         } else {
             rlist.count_ones()
         };
+        let base_in_list = rlist & (1 << rn) != 0;
         let span = count * 4;
         let new_base = if up {
             base.wrapping_add(span)
@@ -448,13 +456,25 @@ impl Cpu {
                 }
             }
             bus.idle(1);
+            if v5 && writeback && base_in_list && !thumb {
+                let only = rlist == 1 << rn;
+                let last = 31 - rlist.leading_zeros() == rn as u32;
+                if only || !last {
+                    self.regs.r[rn] = new_base;
+                }
+            }
             if let Some(v) = loaded_pc {
                 if restore_cpsr {
                     self.restore_cpsr_from_spsr();
+                } else if v5 {
+                    self.regs.set_flag(regs::FLAG_T, v & 1 != 0);
                 }
                 self.set_pc(v);
             }
         } else {
+            if empty && v5 && writeback {
+                self.regs.r[rn] = new_base;
+            }
             let mut first = true;
             for i in 0..16 {
                 if rlist & (1 << i) == 0 {
@@ -462,6 +482,8 @@ impl Cpu {
                 }
                 let v = if i == 15 {
                     pc_store
+                } else if v5 && i == rn {
+                    base
                 } else if user_bank {
                     self.regs.user_reg(i)
                 } else {

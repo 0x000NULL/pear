@@ -4,15 +4,17 @@ Every test ROM and title checked, with its result. Each failure states its cause
 in `tests/golden.toml` (test ROMs) and `tests/compat.toml` (titles, with xxh3 frame checkpoints);
 a golden is pinned only after a person has looked at the PNG.
 
-**Summary (2026-10-06, M0):** direct boot verified on the two test ROMs below and on synthesized
-cartridges (`pear-core/tests/boot.rs`); nothing renders yet (no 2D engine until M3).
+**Summary (2026-10-07, M1):** ARM7TDMI SingleStepTests 100% of 2,115,919 checked (full run);
+armwrestler all pages OK (ARM, Thumb, ARMv5TE); rockwrestler ARMv4, all 11 ARMv5 tests and TCM
+OK; 26 reviewed screenshot goldens (`tests/golden.toml`). IPC FIFO, DS maths, WRAM/VRAM CNT are
+M2; nothing but Engine A's VRAM display renders yet (2D engines in M3).
 
 ## Boot
 
 | ROM | Result | Notes |
 |---|---|---|
-| armwrestler (Atem2069/armwrestler-fixed @ de92073) | BOOT | header CRC ok, secure area `DecryptedDestroyed` (ID already E7FFDEFFh); both CPUs at entry with GBATEK's state. The ARM9's 2nd instruction is `mcr p15,0,r0,c1,c0,0`, undefined until CP15 lands (M1) |
-| rockwrestler (RockPolish @ b0067a0) | BOOT | header CRC ok, no secure area; both CPUs at entry. The ARM7 runs its init; the ARM9 traps at its first `mrc p15,0,r0,c1,c0,0` (M1) |
+| armwrestler (Atem2069/armwrestler-fixed @ de92073) | BOOT | header CRC ok, secure area `DecryptedDestroyed` (ID already E7FFDEFFh); both CPUs at entry with GBATEK's state |
+| rockwrestler (RockPolish @ b0067a0) | BOOT | header CRC ok, no secure area; both CPUs at entry |
 
 ## CPU
 
@@ -20,7 +22,12 @@ cartridges (`pear-core/tests/boot.rs`); nothing renders yet (no 2D engine until 
 |---|---|---|
 | Strawberry's ARM7TDMI unit tests (73, carried over) | PASS | ARMv4T behaviour unchanged by the port |
 | SingleStepTests ARM7TDMI (pinned e3097d8) | PASS | 100% of 2,115,919 checked (full run; CI: 1000 per file), see below |
-| armwrestler / rockwrestler goldens | not run | M1 |
+| armwrestler (DS, ARM9) | PASS | every test OK on all pages: ARM ALU 1-2/misc, LDR/STR 1-2, LDM/STM; Thumb ALU, LDR/STR; ARM V5TE (CLZ, LDRD, MRC, QADD, SMLAxy). The Thumb LDM/STM page has no tests (its `_test2` only draws the title). Screen goldens, input `tests/inputs/armwrestler.toml` |
+| rockwrestler ARMv4 (condition codes) | PASS | screen "OK" (a failure draws "FAIL nnn") |
+| rockwrestler ARMv5 (CLZ, QADD/QSUB, QDADD/QDSUB, SMULxy, SMLAxy, SMULWy, SMLAWy, SMLALxy, BLX, LDR/POP/LDM r15, LDM/STM) | PASS | 11/11 "OK"; menu shots pin the cursor on the intended test |
+| rockwrestler MEMORY > TCM | PASS | "OK" |
+| rockwrestler IPC, DS MATH, WRAM CNT, VRAM CNT | not run | M2 (IPC FIFO, DIV/SQRT, WRAM/VRAM banking) |
+| pear-arm ARMv5TE unit tests (14) | PASS | `pear-arm/src/cpu/tests/v5.rs`: CLZ, Q*, halfword multiplies, BLX (both forms, ARM and Thumb), LDRD/STRD, PC loads interworking, LDM/STM base rules, empty list, MUL carry, BKPT, cond NV / PLD, MRC/MCR |
 
 ### ARM7TDMI SingleStepTests
 

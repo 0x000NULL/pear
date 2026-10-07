@@ -22,6 +22,12 @@ struct Args {
     /// Write the final bottom screen as a PNG.
     #[arg(long)]
     png_bottom: Option<PathBuf>,
+    /// Input script (TOML, see `pear_test::InputScript`).
+    #[arg(long)]
+    input: Option<PathBuf>,
+    /// Also write `<png-top stem>-<frame>.png` (and the bottom one) at these frames.
+    #[arg(long, value_delimiter = ',')]
+    shots: Vec<u32>,
     /// Expected frame hash (16 hex digits); a mismatch exits 1.
     #[arg(long)]
     expect: Option<String>,
@@ -33,9 +39,27 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     if args.header {
         return Ok(true);
     }
+    let script = match &args.input {
+        Some(p) => pear_test::InputScript::load(p)?,
+        None => pear_test::InputScript::default(),
+    };
     let start = std::time::Instant::now();
-    for _ in 0..args.frames {
-        nds.run_frame();
+    let mut shot_err = None;
+    pear_test::run_with_input(&mut nds, &script, args.frames, |f, n| {
+        if args.shots.contains(&f) {
+            for (screen, base) in [(Screen::Top, &args.png_top), (Screen::Bottom, &args.png_bottom)] {
+                let Some(base) = base else { continue };
+                let stem = base.file_stem().unwrap_or_default().to_string_lossy();
+                let p = base.with_file_name(format!("{stem}-{f}.png"));
+                if let Err(e) = pear_test::write_png(n, screen, &p) {
+                    shot_err.get_or_insert(e);
+                }
+            }
+            println!("shot {f}: top {:016x} bottom {:016x}", pear_test::screen_hash(n, Screen::Top), pear_test::screen_hash(n, Screen::Bottom));
+        }
+    })?;
+    if let Some(e) = shot_err {
+        return Err(e);
     }
     let dt = start.elapsed().as_secs_f64();
     if let Some(p) = &args.png_top {

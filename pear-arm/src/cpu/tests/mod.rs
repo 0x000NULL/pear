@@ -11,6 +11,7 @@ mod exceptions;
 mod flags;
 mod thumb_tests;
 mod timing;
+mod v5;
 
 use super::regs::*;
 use super::Cpu;
@@ -31,6 +32,8 @@ pub struct TestBus {
     pub hle: bool,
     /// What `swi_took_refill` answers after the next HLE SWI (None: the SWI returned in place).
     pub swi_refill: Option<bool>,
+    /// A CP15 with one register per (op1, CRn, CRm, op2), when present.
+    pub cp15: Option<std::collections::HashMap<(u32, u32, u32, u32), u32>>,
 }
 
 impl TestBus {
@@ -45,6 +48,7 @@ impl TestBus {
             swi_calls: Vec::new(),
             hle: false,
             swi_refill: None,
+            cp15: None,
         }
     }
     fn idx(&self, addr: u32) -> usize {
@@ -148,6 +152,19 @@ impl Bus for TestBus {
     fn swi_hle(&mut self, num: u8, _regs: &mut Regs) -> bool {
         self.swi_calls.push(num);
         self.hle
+    }
+    fn cp_read(&mut self, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32) -> Option<u32> {
+        let regs = self.cp15.as_ref().filter(|_| cp == 15)?;
+        Some(*regs.get(&(op1, crn, crm, op2)).unwrap_or(&0))
+    }
+    fn cp_write(&mut self, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32, v: u32) -> bool {
+        match self.cp15.as_mut().filter(|_| cp == 15) {
+            Some(regs) => {
+                regs.insert((op1, crn, crm, op2), v);
+                true
+            }
+            None => false,
+        }
     }
     fn swi_took_refill(&mut self) -> Option<bool> {
         self.swi_refill.take()

@@ -1168,6 +1168,8 @@ dependencies = [
  "clap",
  "pear-core",
  "png",
+ "serde",
+ "toml",
  "xxhash-rust",
  "zip",
 ]

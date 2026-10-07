@@ -1,0 +1,49 @@
+# Test-ROM screenshot goldens: each ROM (under PEAR_TESTS_DIR) runs with its input script from
+# tests/inputs/, and the top screen's xxh3 at each shot frame must match. A hash is pinned only
+# after a person has looked at the PNG (`PEAR_GOLDEN_RECORD=1` writes them to target/golden/);
+# the reviewed PNGs are in docs/screenshots/golden/.
+
+[[rom]]
+name = "armwrestler"
+path = "armwrestler/armwrestler.nds"
+input = "armwrestler.toml"
+frames = 380
+shot = [
+    { frame = 29, name = "menu", top = "1b02e7cd1961e3e1" },
+    { frame = 55, name = "arm-alu-1", top = "c206cb3a44a5f703" },
+    { frame = 85, name = "arm-alu-2-misc", top = "dd247665f5b89566" },
+    { frame = 115, name = "arm-load-1", top = "330dcc84586235dd" },
+    { frame = 145, name = "arm-load-2", top = "d8bfe1c94087b549" },
+    { frame = 175, name = "arm-ldm-stm", top = "081471da600b55ed" },
+    { frame = 245, name = "thumb-alu", top = "03b2e0cbe5f40ebe" },
+    { frame = 275, name = "thumb-ldr-str", top = "d39dc121926bad5c" },
+    # thumbwrestler's LDM/STM page has no tests (its _test2 only draws the title)
+    { frame = 305, name = "thumb-ldm-stm", top = "4e4d62173f28d775" },
+    { frame = 375, name = "arm-v5te", top = "e8b2fabed5e6cb74" },
+]
+
+# A passing rockwrestler test clears the screen and draws "OK" (a failure draws "FAIL nnn"), so
+# every pass has the same hash; the menu shots prove the cursor was on the intended test.
+[[rom]]
+name = "rockwrestler"
+path = "rockwrestler/rockwrestler.nds"
+input = "rockwrestler.toml"
+frames = 980
+shot = [
+    { frame = 70, name = "armv4-condition-codes", top = "ab7aef078391f14e" },
+    { frame = 155, name = "armv5-menu", top = "7682e661c207d335" },
+    { frame = 180, name = "armv5-clz", top = "ab7aef078391f14e" },
+    { frame = 240, name = "armv5-qadd-qsub", top = "ab7aef078391f14e" },
+    { frame = 300, name = "armv5-qdadd-qdsub", top = "ab7aef078391f14e" },
+    { frame = 360, name = "armv5-smulxy", top = "ab7aef078391f14e" },
+    { frame = 420, name = "armv5-smlaxy", top = "ab7aef078391f14e" },
+    { frame = 480, name = "armv5-smulwy", top = "ab7aef078391f14e" },
+    { frame = 540, name = "armv5-smlawy", top = "ab7aef078391f14e" },
+    { frame = 600, name = "armv5-smlalxy", top = "ab7aef078391f14e" },
+    { frame = 660, name = "armv5-blx", top = "ab7aef078391f14e" },
+    { frame = 720, name = "armv5-ldr-pop-ldm-r15", top = "ab7aef078391f14e" },
+    { frame = 755, name = "armv5-menu-at-ldm-stm", top = "03eac856fdd2f480" },
+    { frame = 780, name = "armv5-ldm-stm", top = "ab7aef078391f14e" },
+    { frame = 915, name = "memory-menu-at-tcm", top = "34ae10f34667c194" },
+    { frame = 950, name = "memory-tcm", top = "ab7aef078391f14e" },
+]

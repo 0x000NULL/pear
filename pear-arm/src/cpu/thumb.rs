@@ -2,20 +2,21 @@
 //! `cpu.regs.r[15]` holds the address of the executing instruction; R15 reads as PC+4.
 
 use super::alu;
-use super::decode::{decode_thumb, ThumbOp};
+use super::decode::{decode_thumb, decode_thumb_v5, ThumbOp};
 use super::regs::{FLAG_C, FLAG_T};
-use super::Cpu;
+use super::{Arch, Cpu, VEC_PREFETCH_ABORT};
 use crate::bus::{Access, Bus};
 
 /// Execute one THUMB opcode. `cpu.regs.r[15]` = its address.
 pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u16) {
     let op = op as u32;
-    match decode_thumb(op as u16) {
+    let class = if cpu.arch == Arch::V5TE { decode_thumb_v5(op as u16) } else { decode_thumb(op as u16) };
+    match class {
         ThumbOp::ShiftImm => shift_imm(cpu, op),
         ThumbOp::AddSub => add_sub(cpu, op),
         ThumbOp::Imm8 => imm8(cpu, op),
         ThumbOp::Alu => alu_op(cpu, bus, op),
-        ThumbOp::HiReg => hi_reg(cpu, op),
+        ThumbOp::HiReg => hi_reg(cpu, bus, op),
         ThumbOp::LdrPc => {
             let rd = ((op >> 8) & 7) as usize;
             let addr = (cpu.regs.r[15].wrapping_add(4) & !2).wrapping_add((op & 0xFF) << 2);
@@ -122,7 +123,8 @@ pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u16) {
             if op & (1 << 8) != 0 {
                 rlist |= if pop { 1 << 15 } else { 1 << 14 };
             }
-            // PUSH = STMDB SP!, POP = LDMIA SP!. POP {PC} keeps the THUMB state (ARMv4).
+            // PUSH = STMDB SP!, POP = LDMIA SP!. POP {PC} keeps the THUMB state on ARMv4 and
+            // takes bit 0 as the state on ARMv5 (in block_transfer).
             cpu.block_transfer(bus, 13, rlist, pop, !pop, pop, true, false, false);
         }
         ThumbOp::LdmStm => {
@@ -157,6 +159,19 @@ pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u16) {
             cpu.regs.r[14] = pc.wrapping_add(2) | 1;
             cpu.set_pc(target);
         }
+        ThumbOp::BlxLo => {
+            // ARMv5 BLX label, second half: to ARM at (LR + nn*2) AND NOT 3; bit 0 must be 0.
+            if op & 1 != 0 {
+                cpu.undefined_instruction(bus);
+                return;
+            }
+            let pc = cpu.regs.r[15];
+            let target = cpu.regs.r[14].wrapping_add((op & 0x7FF) << 1) & !3;
+            cpu.regs.r[14] = pc.wrapping_add(2) | 1;
+            cpu.regs.cpsr &= !FLAG_T;
+            cpu.set_pc(target);
+        }
+        ThumbOp::Bkpt => cpu.enter_exception(bus, VEC_PREFETCH_ABORT, super::regs::MODE_ABT),
         ThumbOp::Undefined => cpu.undefined_instruction(bus),
     }
 }
@@ -269,8 +284,8 @@ fn arith_store(cpu: &mut Cpu, rd: usize, r: alu::ArithResult) {
     cpu.regs.cpsr = alu::set_nzcv(cpu.regs.cpsr, r);
 }
 
-/// Format 5: ADD/CMP/MOV with hi registers, BX.
-fn hi_reg(cpu: &mut Cpu, op: u32) {
+/// Format 5: ADD/CMP/MOV with hi registers, BX (and BLX Rs on ARMv5, H1 set).
+fn hi_reg<B: Bus>(cpu: &mut Cpu, _bus: &mut B, op: u32) {
     let rs_idx = (((op >> 3) & 7) | ((op >> 3) & 8)) as usize;
     let rd_idx = ((op & 7) | ((op >> 4) & 8)) as usize;
     let pc4 = cpu.regs.r[15].wrapping_add(4);
@@ -299,6 +314,9 @@ fn hi_reg(cpu: &mut Cpu, op: u32) {
         2 => write_reg(cpu, rd_idx, rs),
         _ => {
             // BX Rs: bit 0 selects THUMB. BX PC switches to ARM at (PC+4) & !2.
+            if cpu.arch == Arch::V5TE && op & (1 << 7) != 0 {
+                cpu.regs.r[14] = cpu.regs.r[15].wrapping_add(2) | 1;
+            }
             if rs & 1 != 0 {
                 cpu.regs.cpsr |= FLAG_T;
             } else {

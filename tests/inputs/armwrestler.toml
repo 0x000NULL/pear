@@ -1,0 +1,74 @@
+# armwrestler (DS): START steps through a section's pages and returns to the menu after the
+# last; on the menu UP/DOWN move the cursor and START opens the section. It acts on key-down
+# edges, so each press is held 2 frames and followed by release.
+# Menu items: ARM ALU, ARM LDR/STR, ARM LDM/STM, THUMB ALU, THUMB LDR/STR, THUMB LDM/STM, ARM V5TE.
+# ARM pages 0-4 run in a row from "ARM ALU"; START on page 4 returns to the menu.
+
+[[step]]   # menu -> ARM page 0 (ALU 1)
+at = 30
+buttons = ["START"]
+frames = 2
+[[step]]   # page 1 (ALU 2)
+at = 60
+buttons = ["START"]
+frames = 2
+[[step]]   # page 2 (LDR/STR)
+at = 90
+buttons = ["START"]
+frames = 2
+[[step]]   # page 3 (LDM/STM)
+at = 120
+buttons = ["START"]
+frames = 2
+[[step]]   # page 4 (LDM/STM 2)
+at = 150
+buttons = ["START"]
+frames = 2
+[[step]]   # back to the menu
+at = 180
+buttons = ["START"]
+frames = 2
+[[step]]   # cursor to THUMB ALU (3 downs)
+at = 200
+buttons = ["DOWN"]
+frames = 2
+[[step]]
+at = 206
+buttons = ["DOWN"]
+frames = 2
+[[step]]
+at = 212
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # THUMB ALU
+at = 220
+buttons = ["START"]
+frames = 2
+[[step]]   # THUMB LDR/STR
+at = 250
+buttons = ["START"]
+frames = 2
+[[step]]   # THUMB LDM/STM
+at = 280
+buttons = ["START"]
+frames = 2
+[[step]]   # back to the menu (cursor stays on THUMB ALU)
+at = 310
+buttons = ["START"]
+frames = 2
+[[step]]   # cursor to ARM V5TE (3 more downs)
+at = 330
+buttons = ["DOWN"]
+frames = 2
+[[step]]
+at = 336
+buttons = ["DOWN"]
+frames = 2
+[[step]]
+at = 342
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # ARM V5TE
+at = 350
+buttons = ["START"]
+frames = 2

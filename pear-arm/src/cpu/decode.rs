@@ -1,6 +1,8 @@
 //! Instruction-class decoding. The ARM table is indexed by the 12 bits that disambiguate every
 //! ARMv4 encoding (bits 27-20 and 7-4) and is built at compile time; THUMB classification keys
-//! on the top byte. Source: GBATEK "ARM Binary Opcode Format", "THUMB Binary Opcode Format".
+//! on the top byte. ARMv5TE (the ARM9) has its own tables: the v4 classes plus the encodings v5TE
+//! gives meaning to. Source: GBATEK "ARM Binary Opcode Format", "THUMB Binary Opcode Format",
+//! "ARM Opcodes" (the ARMv5 / ARMv5TE rows).
 
 /// ARM instruction classes. Operand fields are extracted by the executor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +30,20 @@ pub enum ArmOp {
     BlockTransfer,
     Branch,
     Swi,
+    /// MRC / MCR (the bus decides whether the coprocessor exists).
+    CoprocReg,
+    /// ARMv5: CLZ.
+    Clz,
+    /// ARMv5TE: QADD / QSUB / QDADD / QDSUB.
+    QArith,
+    /// ARMv5TE: SMLAxy / SMLAWy / SMULWy / SMLALxy / SMULxy.
+    MulHalf,
+    /// ARMv5: BLX Rm.
+    BlxReg,
+    /// ARMv5: BKPT.
+    Bkpt,
+    /// ARMv5TE: LDRD / STRD.
+    DoubleTransfer,
     Undefined,
 }
 
@@ -114,6 +130,8 @@ const fn classify_arm(index: usize) -> ArmOp {
         _ => {
             if bit24 {
                 ArmOp::Swi
+            } else if bit4 {
+                ArmOp::CoprocReg
             } else {
                 ArmOp::Undefined
             }
@@ -121,23 +139,60 @@ const fn classify_arm(index: usize) -> ArmOp {
     }
 }
 
-const fn build_arm_table() -> [ArmOp; 4096] {
+/// ARMv5TE classes: the v4 table plus CLZ, the saturating ALU, the halfword multiplies, BLX Rm,
+/// BKPT and LDRD/STRD.
+const fn classify_arm_v5(index: usize) -> ArmOp {
+    let hi = (index >> 4) as u32; // bits 27-20
+    let lo = (index & 0xF) as u32; // bits 7-4
+    if hi == 0x16 && lo == 0x1 {
+        return ArmOp::Clz;
+    }
+    if hi == 0x12 && lo == 0x3 {
+        return ArmOp::BlxReg;
+    }
+    if hi == 0x12 && lo == 0x7 {
+        return ArmOp::Bkpt;
+    }
+    if matches!(hi, 0x10 | 0x12 | 0x14 | 0x16) {
+        if lo == 0x5 {
+            return ArmOp::QArith;
+        }
+        if lo & 0x9 == 0x8 {
+            return ArmOp::MulHalf;
+        }
+    }
+    // Halfword-transfer space with L = 0 and SH = 10/11: LDRD / STRD.
+    if hi >> 5 == 0 && hi & 0x01 == 0 && (lo == 0xD || lo == 0xF) {
+        return ArmOp::DoubleTransfer;
+    }
+    classify_arm(index)
+}
+
+const fn build_arm_table(v5: bool) -> [ArmOp; 4096] {
     let mut t = [ArmOp::Undefined; 4096];
     let mut i = 0;
     while i < 4096 {
-        t[i] = classify_arm(i);
+        t[i] = if v5 { classify_arm_v5(i) } else { classify_arm(i) };
         i += 1;
     }
     t
 }
 
-/// 4096-entry class table for ARM opcodes.
-pub static ARM_TABLE: [ArmOp; 4096] = build_arm_table();
+/// 4096-entry class table for ARMv4T opcodes.
+pub static ARM_TABLE: [ArmOp; 4096] = build_arm_table(false);
+/// 4096-entry class table for ARMv5TE opcodes.
+pub static ARM_TABLE_V5: [ArmOp; 4096] = build_arm_table(true);
 
-/// Decode the class of an ARM opcode.
+/// Decode the class of an ARMv4T opcode.
 #[inline]
 pub fn decode_arm(op: u32) -> ArmOp {
     ARM_TABLE[arm_index(op)]
+}
+
+/// Decode the class of an ARMv5TE opcode.
+#[inline]
+pub fn decode_arm_v5(op: u32) -> ArmOp {
+    ARM_TABLE_V5[arm_index(op)]
 }
 
 /// THUMB instruction formats (GBATEK numbering).
@@ -184,6 +239,10 @@ pub enum ThumbOp {
     BlHi,
     /// 19: long branch with link, second half (jumps).
     BlLo,
+    /// ARMv5: BLX, second half (jumps to ARM).
+    BlxLo,
+    /// ARMv5: BKPT.
+    Bkpt,
     Undefined,
 }
 
@@ -249,21 +308,37 @@ const fn classify_thumb(top: usize) -> ThumbOp {
     }
 }
 
-const fn build_thumb_table() -> [ThumbOp; 256] {
+const fn classify_thumb_v5(top: usize) -> ThumbOp {
+    match top >> 3 {
+        0b11101 => ThumbOp::BlxLo,
+        _ if top == 0xBE => ThumbOp::Bkpt,
+        _ => classify_thumb(top),
+    }
+}
+
+const fn build_thumb_table(v5: bool) -> [ThumbOp; 256] {
     let mut t = [ThumbOp::Undefined; 256];
     let mut i = 0;
     while i < 256 {
-        t[i] = classify_thumb(i);
+        t[i] = if v5 { classify_thumb_v5(i) } else { classify_thumb(i) };
         i += 1;
     }
     t
 }
 
-/// 256-entry format table for THUMB opcodes, indexed by bits 15-8.
-pub static THUMB_TABLE: [ThumbOp; 256] = build_thumb_table();
+/// 256-entry format table for THUMB opcodes (ARMv4T), indexed by bits 15-8.
+pub static THUMB_TABLE: [ThumbOp; 256] = build_thumb_table(false);
+/// The same for ARMv5TE.
+pub static THUMB_TABLE_V5: [ThumbOp; 256] = build_thumb_table(true);
 
 /// Decode the format of a THUMB opcode.
 #[inline]
 pub fn decode_thumb(op: u16) -> ThumbOp {
     THUMB_TABLE[(op >> 8) as usize]
+}
+
+/// Decode the format of an ARMv5TE THUMB opcode.
+#[inline]
+pub fn decode_thumb_v5(op: u16) -> ThumbOp {
+    THUMB_TABLE_V5[(op >> 8) as usize]
 }

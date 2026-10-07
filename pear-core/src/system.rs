@@ -84,11 +84,11 @@ impl System {
         }
     }
 
-    fn loc9(&self, addr: u32) -> Loc {
-        if let Some(o) = self.cp15.itcm_offset(addr) {
+    fn loc9(&self, addr: u32, write: bool) -> Loc {
+        if let Some(o) = self.cp15.itcm_offset(addr, write) {
             return Loc::Itcm(o);
         }
-        if let Some(o) = self.cp15.dtcm_offset(addr) {
+        if let Some(o) = self.cp15.dtcm_offset(addr, write) {
             return Loc::Dtcm(o);
         }
         match addr >> 24 {
@@ -104,6 +104,29 @@ impl System {
             0x07 => Loc::Oam(addr as usize & (mem::OAM_SIZE - 1)),
             0xFF if addr >= 0xFFFF_0000 => Loc::Bios,
             _ => Loc::Open,
+        }
+    }
+
+    /// MRC: only the ARM9 has a coprocessor (CP15); everything else is Undefined.
+    pub fn cp_read(&mut self, who: Who, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32) -> Option<u32> {
+        match (who, cp) {
+            (Who::Arm9, 15) => self.cp15.read(op1, crn, crm, op2),
+            _ => None,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    /// MCR: a Wait For Interrupt command halts the ARM9 until an enabled interrupt is pending.
+    pub fn cp_write(&mut self, who: Who, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32, v: u32) -> bool {
+        match (who, cp) {
+            (Who::Arm9, 15) => match self.cp15.write(op1, crn, crm, op2, v) {
+                Some(halt) => {
+                    self.halted9 |= halt;
+                    true
+                }
+                None => false,
+            },
+            _ => false,
         }
     }
 
@@ -152,7 +175,7 @@ impl System {
     /// Read `size` (1, 2, 4) bytes at an aligned `addr` as `who` sees it.
     pub fn read(&mut self, who: Who, addr: u32, size: u32) -> u32 {
         let l = match who {
-            Who::Arm9 => self.loc9(addr),
+            Who::Arm9 => self.loc9(addr, false),
             Who::Arm7 => self.loc7(addr),
         };
         if l == Loc::Io {
@@ -176,7 +199,7 @@ impl System {
     /// Write `size` bytes of `v` at an aligned `addr` as `who` sees it.
     pub fn write(&mut self, who: Who, addr: u32, v: u32, size: u32) {
         let l = match who {
-            Who::Arm9 => self.loc9(addr),
+            Who::Arm9 => self.loc9(addr, true),
             Who::Arm7 => self.loc7(addr),
         };
         if l == Loc::Io {
@@ -379,6 +402,12 @@ macro_rules! impl_bus {
             #[inline]
             fn vector_base(&self) -> u32 {
                 self.sys.vector_base($who)
+            }
+            fn cp_read(&mut self, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32) -> Option<u32> {
+                self.sys.cp_read($who, cp, op1, crn, crm, op2)
+            }
+            fn cp_write(&mut self, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32, v: u32) -> bool {
+                self.sys.cp_write($who, cp, op1, crn, crm, op2, v)
             }
             fn swi_hle(&mut self, _num: u8, _regs: &mut Regs) -> bool {
                 // HLE BIOS arrives in M2.

@@ -2,7 +2,7 @@
 //! classic syntax; operands are complete for every ARMv4T class but no attempt is made at
 //! assembler-perfect formatting.
 
-use super::decode::{decode_arm, decode_thumb, ArmOp, ThumbOp};
+use super::decode::{decode_arm_v5, decode_thumb_v5, ArmOp, ThumbOp};
 
 const CONDS: [&str; 16] = [
     "eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "", "nv",
@@ -63,12 +63,49 @@ fn shifted_reg(op: u32) -> String {
     }
 }
 
-/// Disassemble an ARM opcode at `pc`.
+/// Disassemble an ARM opcode at `pc` (ARMv5TE: a superset of ARMv4T).
 pub fn arm(op: u32, pc: u32) -> String {
     let cond = CONDS[(op >> 28) as usize];
     let rn = reg((op >> 16) & 0xF);
     let rd = reg((op >> 12) & 0xF);
-    match decode_arm(op) {
+    if op >> 28 == 0xF {
+        if op & 0x0E00_0000 == 0x0A00_0000 {
+            let off = (((op & 0x00FF_FFFF) << 8) as i32 >> 6) as u32 | ((op >> 23) & 2);
+            return format!("blx 0x{:08X}", pc.wrapping_add(8).wrapping_add(off));
+        }
+        if op & 0x0D70_F000 == 0x0550_F000 {
+            return format!("pld [{rn},...]");
+        }
+        return format!("undefined 0x{op:08X}");
+    }
+    let rm = reg(op & 0xF);
+    let rs = reg((op >> 8) & 0xF);
+    match decode_arm_v5(op) {
+        ArmOp::CoprocReg => format!(
+            "{}{cond} p{},{},{rd},c{},c{},{}",
+            if op & (1 << 20) != 0 { "mrc" } else { "mcr" },
+            (op >> 8) & 0xF,
+            (op >> 21) & 7,
+            (op >> 16) & 0xF,
+            op & 0xF,
+            (op >> 5) & 7
+        ),
+        ArmOp::Clz => format!("clz{cond} {rd},{rm}"),
+        ArmOp::QArith => format!("{}{cond} {rd},{rm},{rn}", ["qadd", "qsub", "qdadd", "qdsub"][((op >> 21) & 3) as usize]),
+        ArmOp::MulHalf => {
+            let (x, y) = (if op & (1 << 5) != 0 { "t" } else { "b" }, if op & (1 << 6) != 0 { "t" } else { "b" });
+            let rlo = reg((op >> 12) & 0xF);
+            match (op >> 21) & 3 {
+                0 => format!("smla{x}{y}{cond} {rn},{rm},{rs},{rlo}"),
+                1 if op & (1 << 5) == 0 => format!("smlaw{y}{cond} {rn},{rm},{rs},{rlo}"),
+                1 => format!("smulw{y}{cond} {rn},{rm},{rs}"),
+                2 => format!("smlal{x}{y}{cond} {rlo},{rn},{rm},{rs}"),
+                _ => format!("smul{x}{y}{cond} {rn},{rm},{rs}"),
+            }
+        }
+        ArmOp::BlxReg => format!("blx{cond} {rm}"),
+        ArmOp::Bkpt => format!("bkpt 0x{:X}", ((op >> 4) & 0xFFF0) | (op & 0xF)),
+        ArmOp::DoubleTransfer => format!("{}d{cond} {rd},[{rn},...]", if op & (1 << 5) != 0 { "str" } else { "ldr" }),
         ArmOp::DataProcImm | ArmOp::DataProcRegImm | ArmOp::DataProcRegReg => {
             let opcode = ((op >> 21) & 0xF) as usize;
             let s = if op & (1 << 20) != 0 { "s" } else { "" };
@@ -211,7 +248,7 @@ pub fn thumb(op: u16, pc: u32) -> String {
     let op = op as u32;
     let rd = reg(op & 7);
     let rs = reg((op >> 3) & 7);
-    match decode_thumb(op as u16) {
+    match decode_thumb_v5(op as u16) {
         ThumbOp::ShiftImm => {
             format!(
                 "{} {rd},{rs},#{}",
@@ -331,6 +368,8 @@ pub fn thumb(op: u16, pc: u32) -> String {
         }
         ThumbOp::BlHi => format!("bl.hi #0x{:X}", (op & 0x7FF) << 12),
         ThumbOp::BlLo => format!("bl.lo #0x{:X}", (op & 0x7FF) << 1),
+        ThumbOp::BlxLo => format!("blx.lo #0x{:X}", (op & 0x7FF) << 1),
+        ThumbOp::Bkpt => format!("bkpt 0x{:X}", op & 0xFF),
         ThumbOp::Undefined => format!("undefined 0x{op:04X}"),
     }
 }

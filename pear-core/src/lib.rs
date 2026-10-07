@@ -13,6 +13,7 @@ pub mod io;
 pub mod mem;
 pub mod nds;
 pub mod system;
+pub mod video;
 
 pub use cart::{Cart, CartError, Header, SecureArea};
 pub use nds::{Nds, SCREEN_H, SCREEN_W};

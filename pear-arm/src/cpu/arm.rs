@@ -1,20 +1,26 @@
 //! ARM (32-bit) instruction execution. Source: GBATEK "ARM Opcodes: *" chapters and "ARM CPU
-//! Instruction Cycle Times". `cpu.regs.r[15]` holds the address of the executing instruction;
-//! operand reads of R15 see PC+8 (PC+12 for register-shifted operands and stored PC).
+//! Instruction Cycle Times", with the ARMv5 / ARMv5TE rows for the ARM9 (`Arch::V5TE`).
+//! `cpu.regs.r[15]` holds the address of the executing instruction; operand reads of R15 see
+//! PC+8 (PC+12 for register-shifted operands and stored PC).
 
 use super::alu::{self, ArithResult};
-use super::decode::{decode_arm, ArmOp};
+use super::decode::{decode_arm, decode_arm_v5, ArmOp};
 use super::regs::{self, FLAG_C, FLAG_T};
-use super::Cpu;
+use super::{Arch, Cpu, VEC_PREFETCH_ABORT};
 use crate::bus::{Access, Bus};
 
 /// Execute one ARM opcode. `cpu.regs.r[15]` = its address.
 pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
     let cond = op >> 28;
+    let v5 = cpu.arch == Arch::V5TE;
     if cond != 0xE && !alu::condition_passed(cond, cpu.regs.cpsr) {
+        if cond == 0xF && v5 {
+            unconditional_v5(cpu, bus, op);
+        }
         return;
     }
-    match decode_arm(op) {
+    let class = if v5 { decode_arm_v5(op) } else { decode_arm(op) };
+    match class {
         ArmOp::DataProcImm => data_processing(cpu, bus, op, Operand::Imm),
         ArmOp::DataProcRegImm => data_processing(cpu, bus, op, Operand::RegImm),
         ArmOp::DataProcRegReg => data_processing(cpu, bus, op, Operand::RegReg),
@@ -36,9 +42,222 @@ pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
         ArmOp::BlockTransfer => block_transfer(cpu, bus, op),
         ArmOp::Branch => branch(cpu, op),
         ArmOp::Swi => cpu.software_interrupt(bus, ((op >> 16) & 0xFF) as u8),
+        ArmOp::CoprocReg => coproc_reg(cpu, bus, op),
+        ArmOp::Clz => {
+            let rd = ((op >> 12) & 0xF) as usize;
+            let v = cpu.regs.r[(op & 0xF) as usize].leading_zeros();
+            write_reg(cpu, rd, v);
+        }
+        ArmOp::QArith => saturating(cpu, op),
+        ArmOp::MulHalf => multiply_half(cpu, bus, op),
+        ArmOp::BlxReg => {
+            let target = cpu.regs.r[(op & 0xF) as usize];
+            cpu.regs.r[14] = cpu.regs.r[15].wrapping_add(4);
+            cpu.regs.set_flag(FLAG_T, target & 1 != 0);
+            cpu.set_pc(target);
+        }
+        ArmOp::Bkpt => cpu.enter_exception(bus, VEC_PREFETCH_ABORT, regs::MODE_ABT),
+        ArmOp::DoubleTransfer => double_transfer(cpu, bus, op),
         ArmOp::Undefined => cpu.undefined_instruction(bus),
     }
 }
+
+/// Register write where Rd = R15 is a branch (no interworking).
+#[inline]
+fn write_reg(cpu: &mut Cpu, rd: usize, v: u32) {
+    if rd == 15 {
+        cpu.set_pc(v);
+    } else {
+        cpu.regs.r[rd] = v;
+    }
+}
+
+/// A loaded value into R15: on ARMv5 bit 0 selects Thumb (GBATEK: "LDR PC,<op> on ARMv5 sets
+/// CPSR.T to <op> Bit0"); on ARMv4 the state is unchanged.
+#[inline]
+pub(crate) fn load_pc(cpu: &mut Cpu, v: u32) {
+    if cpu.arch == Arch::V5TE {
+        cpu.regs.set_flag(FLAG_T, v & 1 != 0);
+    }
+    cpu.set_pc(v);
+}
+
+/// The ARMv5 cond = 1111 space: BLX <offset> and PLD; everything else there is Undefined.
+fn unconditional_v5<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
+    if op & 0x0E00_0000 == 0x0A00_0000 {
+        // BLX label: ARM -> Thumb; H (bit 24) adds a halfword.
+        let pc = cpu.regs.r[15];
+        let offset = (((op & 0x00FF_FFFF) << 8) as i32 >> 6) as u32 | ((op >> 23) & 2);
+        cpu.regs.r[14] = pc.wrapping_add(4);
+        cpu.regs.cpsr |= FLAG_T;
+        cpu.set_pc(pc.wrapping_add(8).wrapping_add(offset));
+    } else if op & 0x0D70_F000 == 0x0550_F000 {
+        // PLD: a cache hint; nothing to do.
+    } else {
+        cpu.undefined_instruction(bus);
+    }
+}
+
+/// MRC / MCR. A coprocessor register the bus does not answer raises the Undefined exception.
+fn coproc_reg<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
+    let cp = (op >> 8) & 0xF;
+    let op1 = (op >> 21) & 7;
+    let crn = (op >> 16) & 0xF;
+    let crm = op & 0xF;
+    let op2 = (op >> 5) & 7;
+    let rd = ((op >> 12) & 0xF) as usize;
+    if op & (1 << 20) != 0 {
+        match bus.cp_read(cp, op1, crn, crm, op2) {
+            // MRC to R15 sets the flags from bits 31-28.
+            Some(v) if rd == 15 => cpu.regs.cpsr = (cpu.regs.cpsr & 0x0FFF_FFFF) | (v & 0xF000_0000),
+            Some(v) => cpu.regs.r[rd] = v,
+            None => cpu.undefined_instruction(bus),
+        }
+    } else {
+        let v = reg(cpu, rd, cpu.regs.r[15].wrapping_add(8));
+        if !bus.cp_write(cp, op1, crn, crm, op2, v) {
+            cpu.undefined_instruction(bus);
+        }
+    }
+}
+
+fn sat_add(a: i32, b: i32) -> (i32, bool) {
+    match a.checked_add(b) {
+        Some(v) => (v, false),
+        None => (if b < 0 { i32::MIN } else { i32::MAX }, true),
+    }
+}
+
+fn sat_sub(a: i32, b: i32) -> (i32, bool) {
+    match a.checked_sub(b) {
+        Some(v) => (v, false),
+        None => (if b > 0 { i32::MIN } else { i32::MAX }, true),
+    }
+}
+
+/// QADD / QSUB / QDADD / QDSUB: Rd = Rm +/- Rn (Rn doubled with saturation for QD*); Q is
+/// sticky.
+fn saturating(cpu: &mut Cpu, op: u32) {
+    let rm = cpu.regs.r[(op & 0xF) as usize] as i32;
+    let rn = cpu.regs.r[((op >> 16) & 0xF) as usize] as i32;
+    let rd = ((op >> 12) & 0xF) as usize;
+    let (v, q) = match (op >> 21) & 3 {
+        0 => sat_add(rm, rn),
+        1 => sat_sub(rm, rn),
+        2 => {
+            let (d, q1) = sat_add(rn, rn);
+            let (v, q2) = sat_add(rm, d);
+            (v, q1 || q2)
+        }
+        _ => {
+            let (d, q1) = sat_add(rn, rn);
+            let (v, q2) = sat_sub(rm, d);
+            (v, q1 || q2)
+        }
+    };
+    if q {
+        cpu.regs.cpsr |= regs::FLAG_Q;
+    }
+    write_reg(cpu, rd, v as u32);
+}
+
+/// Signed halfword of `v`: the top one when `top`.
+#[inline]
+fn half(v: u32, top: bool) -> i32 {
+    if top { (v >> 16) as i16 as i32 } else { v as i16 as i32 }
+}
+
+/// Signed add that sets the sticky Q flag on overflow (the result wraps).
+fn add_q(cpu: &mut Cpu, a: i32, b: i32) -> u32 {
+    let (v, overflow) = a.overflowing_add(b);
+    if overflow {
+        cpu.regs.cpsr |= regs::FLAG_Q;
+    }
+    v as u32
+}
+
+/// SMLAxy / SMLAWy / SMULWy / SMLALxy / SMULxy. Rd (RdHi) = bits 19-16, Rn (RdLo) = bits 15-12,
+/// Rs = 11-8, Rm = 3-0; x = bit 5 (which half of Rm), y = bit 6 (which half of Rs). Only the
+/// accumulating SMLAxy and SMLAWy set Q.
+fn multiply_half<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
+    let rd = ((op >> 16) & 0xF) as usize;
+    let rn = ((op >> 12) & 0xF) as usize;
+    let rs = cpu.regs.r[((op >> 8) & 0xF) as usize];
+    let rm = cpu.regs.r[(op & 0xF) as usize];
+    let x = op & (1 << 5) != 0;
+    let y = op & (1 << 6) != 0;
+    match (op >> 21) & 3 {
+        0 => {
+            let p = half(rm, x) * half(rs, y);
+            let v = add_q(cpu, p, cpu.regs.r[rn] as i32);
+            write_reg(cpu, rd, v);
+        }
+        1 => {
+            let p = ((rm as i32 as i64 * half(rs, y) as i64) >> 16) as i32;
+            if x {
+                write_reg(cpu, rd, p as u32);
+            } else {
+                let v = add_q(cpu, p, cpu.regs.r[rn] as i32);
+                write_reg(cpu, rd, v);
+            }
+        }
+        2 => {
+            let p = half(rm, x) as i64 * half(rs, y) as i64;
+            let acc = ((cpu.regs.r[rd] as u64) << 32 | cpu.regs.r[rn] as u64) as i64;
+            let v = acc.wrapping_add(p) as u64;
+            bus.idle(1);
+            write_reg(cpu, rn, v as u32);
+            write_reg(cpu, rd, (v >> 32) as u32);
+        }
+        _ => {
+            let p = half(rm, x) * half(rs, y);
+            write_reg(cpu, rd, p as u32);
+        }
+    }
+}
+
+/// LDRD / STRD (SH = 10 / 11): Rd and Rd+1 from / to two consecutive words, with the halfword
+/// transfers' addressing. An odd Rd is Undefined.
+fn double_transfer<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
+    let rd = ((op >> 12) & 0xF) as usize;
+    if rd & 1 != 0 {
+        cpu.undefined_instruction(bus);
+        return;
+    }
+    let pre = op & (1 << 24) != 0;
+    let up = op & (1 << 23) != 0;
+    let imm = op & (1 << 22) != 0;
+    let writeback = !pre || op & (1 << 21) != 0;
+    let store = op & (1 << 5) != 0;
+    let rn = ((op >> 16) & 0xF) as usize;
+    let pc = cpu.regs.r[15];
+    let base = reg(cpu, rn, pc.wrapping_add(8));
+    let offset = if imm { ((op >> 4) & 0xF0) | (op & 0xF) } else { cpu.regs.r[(op & 0xF) as usize] };
+    let (addr, new_base) = index_address(base, offset, pre, up);
+    if store {
+        let lo = reg(cpu, rd, pc.wrapping_add(12));
+        let hi = reg(cpu, rd + 1, pc.wrapping_add(12));
+        bus.write32(addr, lo, Access::N);
+        bus.write32(addr.wrapping_add(4), hi, Access::S);
+        if writeback {
+            write_base(cpu, rn, new_base);
+        }
+    } else {
+        let lo = bus.read32(addr, Access::N);
+        let hi = bus.read32(addr.wrapping_add(4), Access::S);
+        bus.idle(1);
+        if writeback {
+            write_base(cpu, rn, new_base);
+        }
+        cpu.regs.r[rd] = lo;
+        if rd + 1 == 15 {
+            load_pc(cpu, hi);
+        } else {
+            cpu.regs.r[rd + 1] = hi;
+        }
+    }
+}
+
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Operand {
@@ -244,9 +463,12 @@ fn multiply<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
     if op & (1 << 20) != 0 {
         // N, Z from the result; C follows the multiplier array (alu::multiply_carry); V unaffected.
         cpu.regs.set_nz(result);
-        let acc = if accumulate { cpu.regs.r[rn] as u64 } else { 0 };
-        let c = alu::multiply_carry(alu::MulKind::Short, rm, rs, acc);
-        cpu.regs.set_flag(regs::FLAG_C, c);
+        // ARMv5: C unaffected.
+        if cpu.arch == Arch::V4T {
+            let acc = if accumulate { cpu.regs.r[rn] as u64 } else { 0 };
+            let c = alu::multiply_carry(alu::MulKind::Short, rm, rs, acc);
+            cpu.regs.set_flag(regs::FLAG_C, c);
+        }
     }
 }
 
@@ -280,9 +502,11 @@ fn multiply_long<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
         let n = result >> 63 != 0;
         cpu.regs.set_flag(regs::FLAG_N, n);
         cpu.regs.set_flag(regs::FLAG_Z, result == 0);
-        let kind = if signed { alu::MulKind::LongSigned } else { alu::MulKind::LongUnsigned };
-        let c = alu::multiply_carry(kind, rm, rs, acc);
-        cpu.regs.set_flag(regs::FLAG_C, c);
+        if cpu.arch == Arch::V4T {
+            let kind = if signed { alu::MulKind::LongSigned } else { alu::MulKind::LongUnsigned };
+            let c = alu::multiply_carry(kind, rm, rs, acc);
+            cpu.regs.set_flag(regs::FLAG_C, c);
+        }
     }
 }
 
@@ -351,7 +575,7 @@ fn single_transfer<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
         }
         // The loaded value wins over writeback when Rd == Rn.
         if rd == 15 {
-            cpu.set_pc(v);
+            load_pc(cpu, v);
         } else {
             cpu.regs.r[rd] = v;
         }

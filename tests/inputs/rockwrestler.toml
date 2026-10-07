@@ -1,0 +1,188 @@
+# rockwrestler: A opens a menu entry or runs a test (a pass draws OK at the top left, then the
+# test waits for B); B goes back. Keys act on press edges: each press is held 2 frames.
+# Covered in M1: ARMv4, ARMv5, MEMORY > TCM. IPC, DS MATH, WRAM/VRAM CNT are M2.
+
+[[step]]   # main -> ARMv4
+at = 30
+buttons = ["A"]
+frames = 2
+[[step]]   # run CONDITION CODES
+at = 50
+buttons = ["A"]
+frames = 2
+[[step]]   # test done -> ARMv4 menu
+at = 80
+buttons = ["B"]
+frames = 2
+[[step]]   # ARMv4 -> main
+at = 100
+buttons = ["B"]
+frames = 2
+[[step]]   # cursor to ARMv5
+at = 120
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # main -> ARMv5
+at = 140
+buttons = ["A"]
+frames = 2
+[[step]]   # run clz
+at = 160
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 190
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 205
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run qadd-qsub
+at = 220
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 250
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 265
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run qdadd-qdsub
+at = 280
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 310
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 325
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run smulxy
+at = 340
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 370
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 385
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run smlaxy
+at = 400
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 430
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 445
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run smulwy
+at = 460
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 490
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 505
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run smlawy
+at = 520
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 550
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 565
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run smlalxy
+at = 580
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 610
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 625
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run blx
+at = 640
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 670
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 685
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run ldr-pop-ldm-r15
+at = 700
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 730
+buttons = ["B"]
+frames = 2
+[[step]]   # next test
+at = 745
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run ldm-stm
+at = 760
+buttons = ["A"]
+frames = 2
+[[step]]   # test done
+at = 790
+buttons = ["B"]
+frames = 2
+[[step]]   # ARMv5 -> main
+at = 820
+buttons = ["B"]
+frames = 2
+[[step]]   # cursor to MEMORY
+at = 840
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # cursor to MEMORY
+at = 850
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # cursor to MEMORY
+at = 860
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # main -> MEMORY
+at = 870
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 890
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # cursor to TCM
+at = 900
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # run TCM
+at = 920
+buttons = ["A"]
+frames = 2
