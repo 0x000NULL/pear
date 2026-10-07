@@ -97,15 +97,47 @@ fn null_safety() {
     }
 }
 
+/// A 32K image with a well-formed header: ARM9 at 200h and ARM7 at 300h, 4 bytes each (`b` at
+/// the entry), and the header CRC at 15Eh, correct or not.
+fn tiny_rom(good_crc: bool) -> Vec<u8> {
+    let mut rom = vec![0u8; 0x8000];
+    let put = |rom: &mut Vec<u8>, o: usize, v: u32| rom[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    put(&mut rom, 0x20, 0x200);
+    put(&mut rom, 0x24, 0x0200_0000);
+    put(&mut rom, 0x28, 0x0200_0000);
+    put(&mut rom, 0x2C, 4);
+    put(&mut rom, 0x30, 0x300);
+    put(&mut rom, 0x34, 0x0238_0000);
+    put(&mut rom, 0x38, 0x0238_0000);
+    put(&mut rom, 0x3C, 4);
+    put(&mut rom, 0x200, 0xEAFF_FFFE);
+    put(&mut rom, 0x300, 0xEAFF_FFFE);
+    let crc = pear_core::crc16::crc16(0xFFFF, &rom[..0x15E]) ^ if good_crc { 0 } else { 1 };
+    rom[0x15E..0x160].copy_from_slice(&crc.to_le_bytes());
+    rom
+}
+
 #[test]
 fn garbage_rom_is_err_rom() {
-    let junk: [Vec<u8>; 3] = [vec![0u8; 16], vec![0xA5u8; 0x8000], (0..0x20000u32).map(|i| (i * 7) as u8).collect()];
+    let junk: [Vec<u8>; 5] = [
+        vec![0u8; 16],
+        vec![0u8; 4096], // an empty header: binaries of size 0 at offset 0
+        vec![0xA5u8; 0x8000],
+        (0..0x20000u32).map(|i| (i * 7) as u8).collect(),
+        tiny_rom(false),
+    ];
     for j in junk {
         let mut st = FbStatus::Ok;
         let c = unsafe { fb_pear_create(j.as_ptr(), j.len(), null(), 0, &mut st) };
         assert!(c.is_null());
         assert_eq!(st, FbStatus::ErrRom);
     }
+    // the same image with its header CRC right loads: the CRC alone refused it above
+    let rom = tiny_rom(true);
+    let mut st = FbStatus::ErrArg;
+    let c = Core(unsafe { fb_pear_create(rom.as_ptr(), rom.len(), null(), 0, &mut st) });
+    assert_eq!(st, FbStatus::Ok);
+    assert!(!c.0.is_null());
 }
 
 #[test]

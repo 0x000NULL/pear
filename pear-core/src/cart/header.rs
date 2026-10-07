@@ -70,14 +70,18 @@ pub enum HeaderError {
     TooSmall(usize),
     Arm9OutOfRom,
     Arm7OutOfRom,
+    BadHeaderCrc { stored: u16, calc: u16 },
 }
 
 impl std::fmt::Display for HeaderError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             HeaderError::TooSmall(n) => write!(f, "file too small for a DS header ({n} bytes)"),
-            HeaderError::Arm9OutOfRom => write!(f, "ARM9 binary lies outside the ROM image"),
-            HeaderError::Arm7OutOfRom => write!(f, "ARM7 binary lies outside the ROM image"),
+            HeaderError::Arm9OutOfRom => write!(f, "ARM9 binary is empty or lies outside the ROM image"),
+            HeaderError::Arm7OutOfRom => write!(f, "ARM7 binary is empty or lies outside the ROM image"),
+            HeaderError::BadHeaderCrc { stored, calc } => {
+                write!(f, "header CRC {stored:04X}h does not match the header ({calc:04X}h): not a DS ROM image")
+            }
         }
     }
 }
@@ -132,7 +136,14 @@ impl Header {
             header_crc: rd16(rom, 0x15E),
             header_crc_calc: crc16(0xFFFF, &rom[..0x15E]),
         };
-        let fits = |b: &BootBinary| (b.rom_offset as u64 + b.size as u64) <= rom.len() as u64;
+        // A real image (retail or homebrew) carries the header CRC at 15Eh; junk does not.
+        if h.header_crc != h.header_crc_calc {
+            return Err(HeaderError::BadHeaderCrc { stored: h.header_crc, calc: h.header_crc_calc });
+        }
+        // each binary is non-empty, after the 200h-byte header and inside the file
+        let fits = |b: &BootBinary| {
+            b.size != 0 && b.rom_offset >= 0x200 && (b.rom_offset as u64 + b.size as u64) <= rom.len() as u64
+        };
         if !fits(&h.arm9) {
             return Err(HeaderError::Arm9OutOfRom);
         }
