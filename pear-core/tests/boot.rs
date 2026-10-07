@@ -255,3 +255,28 @@ fn lid_sets_the_hinge_bit_and_opening_raises_the_unfold_irq() {
     nds.set_lid(false);
     assert_eq!(nds.sys.io7.if_, 0, "only a closed-to-open edge");
 }
+
+/// GXSTAT with no geometry engine yet (GBATEK "DS 3D Status"): commands are taken at once, so
+/// the FIFO reads empty and less than half full, the engine idle, the stacks at level 0. Only
+/// the IRQ condition (bits 30-31) is writable, and the GXFIFO IRQ (IF bit 21) is level-triggered:
+/// requested while its condition holds, again after an acknowledge.
+#[test]
+fn gxstat_reads_an_idle_engine_and_the_gxfifo_irq_is_level_triggered() {
+    let mut nds = Nds::new(RomSpec::hello().build()).unwrap();
+    let gx = |n: &mut Nds| r32(n, Who::Arm9, 0x0400_0600);
+    assert_eq!(gx(&mut nds), 0x0600_0000, "count 0, less than half full, empty, not busy");
+    nds.sys.io9.if_ = 0;
+    nds.sys.write(Who::Arm9, 0x0400_0600, 0xFFFF_FFFF, 4);
+    assert_eq!(gx(&mut nds), 0xC600_0000, "only the IRQ condition sticks");
+    nds.sys.write(Who::Arm9, 0x0400_0600, 0x0000_0000, 4);
+    assert_eq!(nds.sys.io9.if_ & (1 << 21), 0, "condition 0: never");
+    for cond in [1u32, 2] {
+        nds.sys.write(Who::Arm9, 0x0400_0600, cond << 30, 4);
+        assert_eq!(nds.sys.io9.if_ & (1 << 21), 1 << 21, "condition {cond} holds at once");
+        nds.sys.write(Who::Arm9, 0x0400_0214, 1 << 21, 4);
+        assert_eq!(nds.sys.io9.if_ & (1 << 21), 1 << 21, "condition {cond}: requested again after the acknowledge");
+    }
+    nds.sys.write(Who::Arm9, 0x0400_0600, 0, 4);
+    nds.sys.write(Who::Arm9, 0x0400_0214, 1 << 21, 4);
+    assert_eq!(nds.sys.io9.if_ & (1 << 21), 0, "condition off: the acknowledge sticks");
+}

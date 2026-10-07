@@ -61,6 +61,12 @@ const FIFO_RECV: u32 = 0x0410_0000;
 /// Gamecard bus data in.
 const CART_DATA: u32 = 0x0410_0010;
 
+/// GXSTAT bits 16-31 with no geometry engine: FIFO count 0, less than half full (25), empty
+/// (26), not busy (27).
+const GXSTAT_IDLE_HI: u16 = 0x0600;
+/// IF bit of the geometry command FIFO.
+pub const IRQ_GXFIFO: u32 = 1 << 21;
+
 #[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct System {
     pub mem: Memory,
@@ -464,6 +470,11 @@ impl System {
                 let io = self.io(who);
                 io.postflg as u16 | (io.store16(0x300) & 0xFF00)
             }
+            // GXSTAT until the geometry engine (M7): commands are taken at once, so the FIFO
+            // is always empty (count 0, less than half full, empty), the engine never busy,
+            // the stacks at level 0; the IRQ condition bits read as written.
+            (0x600, Who::Arm9) => 0,
+            (0x602, Who::Arm9) => GXSTAT_IDLE_HI | (self.io9.store16(0x602) & 0xC000),
             // SOUNDxCNT: Start/Busy clears when a one-shot sound has played to its end.
             (0x402..=0x4F2, Who::Arm7) if off & 0xF == 2 => {
                 let n = ((off - 0x400) >> 4) as usize;
@@ -599,6 +610,11 @@ impl System {
                 let io = self.io(who);
                 let ack = io::merge32(0, off, v, mask);
                 io.if_ &= !ack;
+                // the GXFIFO IRQ is level-triggered: acknowledged while its condition holds,
+                // it is requested again
+                if who == Who::Arm9 {
+                    self.gxfifo_irq();
+                }
             }
             (0x240 | 0x242 | 0x244 | 0x246 | 0x248, Who::Arm9) => {
                 for byte in 0..2u32 {
@@ -676,7 +692,24 @@ impl System {
                     self.sound.start(n, cnt, r(8), r(0xA), len, now);
                 }
             }
+            (0x600 | 0x602, Who::Arm9) => {
+                // only the IRQ condition (bits 30-31) is writable; bit 15 acknowledges a
+                // matrix stack overflow, which never happens without the engine
+                if off == 0x602 {
+                    self.io9.set_store16(off, v, mask & 0xC000);
+                    self.gxfifo_irq();
+                }
+            }
             _ => self.io(who).set_store16(off, v, mask),
+        }
+    }
+
+    /// GXFIFO IRQ (21): requested for as long as its GXSTAT condition holds. The FIFO is always
+    /// empty until the geometry engine (M7), so condition 1 (less than half full) and 2 (empty)
+    /// both always hold.
+    pub fn gxfifo_irq(&mut self) {
+        if matches!(self.io9.store16(0x602) >> 14, 1 | 2) {
+            self.raise(Who::Arm9, IRQ_GXFIFO);
         }
     }
 

@@ -55,6 +55,16 @@ Loop, manual and PSG/noise channels, and PNT+LEN below 4 words, stay busy, as GB
 Without it Ace Attorney Investigations hangs after "New Game": its sound driver waits for the
 selection sound's busy bit before the episode select.
 
+### Geometry engine status (before M7)
+
+No 3D yet: geometry commands are stored and dropped, and BG0 in 3D mode (DISPCNT.3) draws
+nothing. GXSTAT (4000600h) reads as GBATEK "DS 3D Status" describes an engine that takes every
+command at once: FIFO count 0, less than half full (bit 25), empty (bit 26), not busy (bit 27),
+test and stack bits 0. Only the IRQ condition (bits 30-31) is writable; the GXFIFO IRQ (IF bit
+21) is level-triggered, so with condition 1 or 2 it is requested at once and again after every
+acknowledge. Without it Pokémon Diamond hangs on its title screen: it polls bit 25 before
+writing more geometry commands.
+
 ### Touch screen calibration
 
 The synthesized firmware stores the calibration points as `adc = scr * 16`. GBATEK's conversion
