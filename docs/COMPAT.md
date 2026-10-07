@@ -132,7 +132,22 @@ which use ADPCM and, in NSMB, PSG.
   first blend target, a 3D pixel blends by its own alpha (eva = (a+1)/2) rather than by
   EVA/EVB, so opaque 3D pixels stay opaque.
 
-Not yet (M8): edge marking, fog, anti-aliasing, exact fill and edge rules, the clear image,
+**Edge marking (M8).** GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing":
+- While edge marking is on (DISP3DCNT.5), opaque polygons flag their outline pixels in the
+  attribute buffer. Wire-frames and lines are all outline.
+- After every polygon, opaque and translucent, a flagged pixel takes EDGE_COLOR[id / 8] when
+  one of its four neighbours has another polygon ID and the edge's depth is less than that
+  neighbour's. At the screen borders the neighbour is the rear plane (its ID and depth).
+
+Two choices GBATEK leaves open, made here:
+- The outline is the geometric one: a span's first and last pixel, plus the pixels the row
+  above or below does not cover. Shallow edges therefore run several pixels along a row.
+- The edge colour replaces the RGB and keeps the pixel's alpha.
+
+Neither shows at the opaque outlines of Diamond's overworld, the only title in the survey that
+uses edge marking (1499 frames).
+
+Not yet (M8): fog, anti-aliasing, exact fill and edge rules, the clear image,
 command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
 
 **Timing-sensitive checkpoints.** Before M7 every command was taken at once and GXSTAT always
