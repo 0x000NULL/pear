@@ -371,6 +371,8 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
 
     // BG layers.
     let mut bgs: [Option<Line>; 4] = [None, None, None, None];
+    // BG0 in 3D mode: the rendered picture's alpha per pixel (31 = opaque).
+    let mut alpha3d: Option<[u8; W]> = None;
     for n in 0..4 {
         if dispcnt & (0x100 << n) == 0 {
             continue;
@@ -385,7 +387,30 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
                 let (rx, ry) = if mos { e.mosaic_ref[i] } else { (e.ref_x[i], e.ref_y[i]) };
                 affine_bg(v, n, bg_kind(mode, n, v.b, dispcnt), rx, ry, dispcnt)
             }
-            BgKind::ThreeD | BgKind::Off => continue,
+            BgKind::ThreeD => {
+                // GBATEK "DS 3D Final 2D Output": BG0HOFS scrolls over 512 pixels, the 3D
+                // picture then 256 transparent ones; no vertical scroll, no mosaic.
+                let hofs = (v.reg(0x10) & 0x1FF) as usize;
+                let src = v.sys.gpu3d.line(line);
+                let mut l = [0u32; W];
+                let mut a = [0u8; W];
+                for x in 0..W {
+                    let sx = (x + hofs) & 511;
+                    if sx < W {
+                        let p = src[sx];
+                        let al = crate::gpu3d::render::alpha(p);
+                        if al != 0 {
+                            let c5 = |s: u32| ((p >> s) & 63) >> 1;
+                            l[x] = c5(0) | c5(6) << 5 | c5(12) << 10 | OPAQUE;
+                            a[x] = al as u8;
+                        }
+                    }
+                }
+                alpha3d = Some(a);
+                bgs[n] = Some(l);
+                continue;
+            }
+            BgKind::Off => continue,
         };
         if mos && bg_mh > 1 {
             for x in 0..W {
@@ -484,7 +509,17 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
         let effects_on = ctl & 0x20 != 0;
 
         let obj_special = id1 == 4 && objs.mode[x] != 0;
-        out[x] = if obj_special && second_target {
+        // GBATEK "DS 3D Final 2D Output": the 3D layer as 1st target blends by its own per-pixel
+        // alpha, not EVA/EVB; a translucent 3D pixel does so whatever BLDCNT's effect. So an
+        // opaque 3D pixel stays opaque under alpha blending; brightness effects use EVY as in 2D.
+        let top_3d = id1 == 0 && alpha3d.is_some();
+        let alpha_3d = top_3d && second_target && (alpha3d.unwrap()[x] < 31 || effects_on && target1 && effect == 1);
+        out[x] = if alpha_3d {
+            let (c2, _) = second.unwrap();
+            let a = alpha3d.unwrap()[x] as u32;
+            let eva = (a + 1) / 2;
+            blend(c1, c2, eva, 16 - eva)
+        } else if obj_special && second_target {
             // Semi-transparent and bitmap OBJs blend with a 2nd target, whatever BLDCNT's effect.
             let (c2, _) = second.unwrap();
             let (a, b) = if objs.mode[x] == 2 && objs.alpha[x] < 15 {

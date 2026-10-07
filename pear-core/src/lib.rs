@@ -11,6 +11,7 @@ pub mod cp15;
 pub mod crc16;
 pub mod dma;
 pub mod firmware;
+pub mod gpu3d;
 pub mod io;
 pub mod ipc;
 pub mod math;

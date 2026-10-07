@@ -22,6 +22,8 @@ pub const SCREEN_H: usize = 192;
 pub const LINES: u16 = 263;
 pub const ARM7_CYCLES_PER_LINE: u64 = 2130;
 pub const ARM9_CYCLES_PER_LINE: u64 = 2 * ARM7_CYCLES_PER_LINE;
+/// The rendering engine starts drawing the next frame here (GBATEK "RDLINES_COUNT").
+const RENDER_3D_LINE: u16 = 214;
 pub const ARM7_HZ: f64 = 33_513_982.0;
 /// ARM7 cycle of a line at which HBlank starts.
 pub const HBLANK_START: u64 = 1536;
@@ -85,8 +87,12 @@ impl Nds {
             video.line_start(&mut self.sys, line);
             self.sys.video = video;
             if line == SCREEN_H as u16 {
+                self.sys.gx_vblank();
                 self.sys.dma_trigger(Who::Arm9, Timing::VBlank);
                 self.sys.dma_trigger(Who::Arm7, Timing::VBlank);
+            }
+            if line == RENDER_3D_LINE {
+                self.sys.gx_render();
             }
             self.run_to(base + HBLANK_START);
             if line < SCREEN_H as u16 {

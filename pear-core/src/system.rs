@@ -19,6 +19,7 @@ use crate::ipc::IpcFifo;
 use crate::math::MathUnit;
 use crate::mem::{self, Memory};
 use crate::rtc::Rtc;
+use crate::gpu3d::Gpu3d;
 use crate::sound::{Sound, SoundBus};
 use crate::spi::Spi;
 use crate::timers::Timers;
@@ -66,9 +67,6 @@ const FIFO_RECV: u32 = 0x0410_0000;
 /// Gamecard bus data in.
 const CART_DATA: u32 = 0x0410_0010;
 
-/// GXSTAT bits 16-31 with no geometry engine: FIFO count 0, less than half full (25), empty
-/// (26), not busy (27).
-const GXSTAT_IDLE_HI: u16 = 0x0600;
 /// IF bit of the geometry command FIFO.
 pub const IRQ_GXFIFO: u32 = 1 << 21;
 /// The ARM7's wifi interrupt (IE/IF bit 24).
@@ -95,6 +93,9 @@ pub struct System {
     pub spi: Spi,
     pub rtc: Rtc,
     pub sound: Sound,
+    pub gpu3d: Gpu3d,
+    /// GXFIFO DMA is being fed (writes to the FIFO from it do not feed it again).
+    gx_dma_active: bool,
     pub wifi: Wifi,
     /// 2D engine state outside the registers, capture, main memory display FIFO.
     pub video: Video,
@@ -136,6 +137,8 @@ impl System {
             spi: Spi::default(),
             rtc: Rtc::default(),
             sound: Sound::default(),
+            gpu3d: Gpu3d::default(),
+            gx_dma_active: false,
             wifi: Wifi::default(),
             video: Video::default(),
             cartbus: CartBus::default(),
@@ -372,6 +375,17 @@ impl System {
         let l = self.loc(who, addr, true, tcm);
         match l {
             Loc::Io => {
+                if who == Who::Arm9 && (0x400..0x600).contains(&(addr & 0x00FF_FFFF)) {
+                    // the geometry engine's FIFO and command ports
+                    let off = addr & 0x00FF_FFFF;
+                    match size {
+                        4 => self.gpu3d.write(off & !3, v),
+                        2 => self.gpu3d.write16(off & !1, v as u16),
+                        _ => {}
+                    }
+                    self.gx_after();
+                    return;
+                }
                 if (addr & 0x00FF_FFFC) == 0x188 && size == 4 {
                     let before = self.fifo.snapshot();
                     self.fifo.send(who.index(), v);
@@ -506,11 +520,14 @@ impl System {
                 let io = self.io(who);
                 io.postflg as u16 | (io.store16(0x300) & 0xFF00)
             }
-            // GXSTAT until the geometry engine (M7): commands are taken at once, so the FIFO
-            // is always empty (count 0, less than half full, empty), the engine never busy,
-            // the stacks at level 0; the IRQ condition bits read as written.
-            (0x600, Who::Arm9) => 0,
-            (0x602, Who::Arm9) => GXSTAT_IDLE_HI | (self.io9.store16(0x602) & 0xC000),
+            // GXSTAT from the geometry engine; the IRQ condition bits read as written.
+            (0x600, Who::Arm9) => self.gpu3d.gxstat() as u16,
+            (0x602, Who::Arm9) => (self.gpu3d.gxstat() >> 16) as u16 | (self.io9.store16(0x602) & 0xC000),
+            // DISP3DCNT: bit 13 = polygon / vertex RAM overflow.
+            (0x60, Who::Arm9) => (self.io9.store16(0x60) & 0x4FFF) | (self.gpu3d.geo.overflow as u16) << 13,
+            // RDLINES_COUNT: the renderer is never late.
+            (0x320, Who::Arm9) => 46,
+            (0x604..=0x6A3, Who::Arm9) => (self.gpu3d.read_result(off & !3) >> ((off & 2) * 8)) as u16,
             // SOUNDxCNT and SNDCAPxCNT: the Busy bits clear as the hardware plays.
             (0x400..=0x51E, Who::Arm7) => {
                 self.sound_sync();
@@ -736,23 +753,72 @@ impl System {
             }
             (0x600 | 0x602, Who::Arm9) => {
                 // only the IRQ condition (bits 30-31) is writable; bit 15 acknowledges a
-                // matrix stack overflow, which never happens without the engine
+                // matrix stack error
+                if off == 0x600 && v & mask & 0x8000 != 0 {
+                    self.gpu3d.ack_stack_error();
+                }
                 if off == 0x602 {
                     self.io9.set_store16(off, v, mask & 0xC000);
                     self.gxfifo_irq();
                 }
             }
+            (0x610, Who::Arm9) => {
+                self.io9.set_store16(off, v, mask);
+                self.gpu3d.geo.disp_1dot = (self.io9.store16(0x610) & 0x7FFF) as u32;
+            }
+            (0x60, Who::Arm9) => {
+                // DISP3DCNT: writing 1 to bit 13 acknowledges a polygon / vertex RAM overflow
+                if v & mask & 0x2000 != 0 {
+                    self.gpu3d.geo.overflow = false;
+                }
+                self.io9.set_store16(off, v, mask & !0x3000);
+            }
             _ => self.io(who).set_store16(off, v, mask),
         }
     }
 
-    /// GXFIFO IRQ (21): requested for as long as its GXSTAT condition holds. The FIFO is always
-    /// empty until the geometry engine (M7), so condition 1 (less than half full) and 2 (empty)
-    /// both always hold.
+    /// GXFIFO IRQ (21): requested for as long as its GXSTAT condition holds (1: less than half
+    /// full, 2: empty).
     pub fn gxfifo_irq(&mut self) {
-        if matches!(self.io9.store16(0x602) >> 14, 1 | 2) {
+        let n = self.gpu3d.fifo_len();
+        let hold = match self.io9.store16(0x602) >> 14 {
+            1 => n < 128,
+            2 => n == 0,
+            _ => false,
+        };
+        if hold {
             self.raise(Who::Arm9, IRQ_GXFIFO);
         }
+    }
+
+    /// After anything that moves the geometry FIFO: feed GXFIFO DMA while the FIFO is less than
+    /// half full (112 words a burst, GBATEK "GXFIFO Access via DMA"), then the IRQ.
+    pub fn gx_after(&mut self) {
+        if !self.gx_dma_active {
+            self.gx_dma_active = true;
+            for n in 0..4 {
+                loop {
+                    let c = &self.dma[0].ch[n];
+                    if !c.enabled() || c.timing(true) != Timing::GeometryFifo || self.gpu3d.fifo_len() >= 128 {
+                        break;
+                    }
+                    self.run_dma_units(Who::Arm9, n, 112);
+                }
+            }
+            self.gx_dma_active = false;
+        }
+        self.gxfifo_irq();
+    }
+
+    /// Line 192: a pending SWAP_BUFFERS takes effect and the geometry engine resumes.
+    pub fn gx_vblank(&mut self) {
+        self.gpu3d.vblank();
+        self.gx_after();
+    }
+
+    /// Line 214: the rendering engine draws the swapped polygons.
+    pub fn gx_render(&mut self) {
+        self.gpu3d.render(&self.vram, &self.io9);
     }
 
     // ------------------------------------------------------------------ timers
@@ -790,6 +856,7 @@ impl System {
                     c.latch(arm9, n);
                     match c.timing(arm9) {
                         Timing::Immediate => self.run_dma(who, n),
+                        Timing::GeometryFifo => self.gx_after(),
                         Timing::DsCart if self.cartbus.pending() && who == self.cart_owner() => self.cart_dma(),
                         _ => {}
                     }
@@ -880,8 +947,15 @@ impl System {
 
     /// Run channel `n` of `who` to completion (the CPU waits; 2 cycles per unit for now).
     fn run_dma(&mut self, who: Who, n: usize) {
+        self.run_dma_units(who, n, u32::MAX);
+    }
+
+    /// Run at most `max` units of channel `n`; the channel stays enabled while units remain.
+    fn run_dma_units(&mut self, who: Who, n: usize, max: u32) {
         let arm9 = who == Who::Arm9;
-        let c = self.dma[who.index()].ch[n];
+        let mut c = self.dma[who.index()].ch[n];
+        let rest = c.count.saturating_sub(max);
+        c.count = c.count.min(max);
         let word = c.cnt & (1 << 26) != 0;
         let unit = if word { 4 } else { 2 };
         let step = |ctl: u32| -> u32 {
@@ -910,6 +984,11 @@ impl System {
         let ch = &mut self.dma[who.index()].ch[n];
         ch.src = src;
         ch.dst = dst;
+        if rest > 0 {
+            // a burst: the rest waits for the next trigger
+            ch.count = rest;
+            return;
+        }
         if c.cnt & (1 << 25) != 0 && timing != Timing::Immediate {
             ch.count = ch.units(arm9, n);
             if dctl == 3 {
