@@ -65,6 +65,7 @@ impl Nds {
             time: 0,
         };
         boot::direct_boot(&mut nds.sys, &mut nds.arm9, &mut nds.arm7);
+        nds.sys.map_changed();
         Ok(nds)
     }
 

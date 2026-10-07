@@ -117,6 +117,39 @@ pub struct System {
     /// Halted until (IE AND IF) != 0 (HALTCNT, CP15 Wait For Interrupt, SWI Halt/IntrWait).
     pub halted7: bool,
     pub halted9: bool,
+    /// The CPUs' page translation caches for plain memory (see `Tlb`), [ARM9 read, ARM9 write,
+    /// ARM7 read, ARM7 write]. Rebuilt on demand; flushed whenever the memory map changes.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    tlb: [Tlb; 4],
+}
+
+/// A direct-mapped cache of 16K-page translations for the CPUs' accesses to plain memory (main
+/// RAM, shared and ARM7 WRAM, the TCMs), in front of `loc`. A page is cached only when all of it
+/// maps linearly onto one of those memories (TCM edges are 4K-aligned, so a page that a TCM
+/// covers in part is checked at every 4K boundary and left to `loc`). Everything else (I/O,
+/// VRAM, palette, OAM, the BIOS, the GBA slot, open bus) always goes through `loc`. The map
+/// depends only on CP15 (TCMs) and WRAMCNT, and every write to those calls `map_changed`.
+#[derive(Clone)]
+struct Tlb {
+    /// The page number (addr >> 14) each slot holds, or u32::MAX.
+    tag: [u32; TLB_SLOTS],
+    /// 0 = not plain memory (use `loc`), else a `Mem*` kind.
+    kind: [u8; TLB_SLOTS],
+    /// The page's byte offset in that memory.
+    base: [u32; TLB_SLOTS],
+}
+
+const TLB_SLOTS: usize = 256;
+const MEM_MAIN: u8 = 1;
+const MEM_SWRAM: u8 = 2;
+const MEM_WRAM7: u8 = 3;
+const MEM_ITCM: u8 = 4;
+const MEM_DTCM: u8 = 5;
+
+impl Default for Tlb {
+    fn default() -> Self {
+        Tlb { tag: [u32::MAX; TLB_SLOTS], kind: [0; TLB_SLOTS], base: [0; TLB_SLOTS] }
+    }
 }
 
 impl System {
@@ -152,6 +185,68 @@ impl System {
             cycles7: 0,
             halted7: false,
             halted9: false,
+            tlb: Default::default(),
+        }
+    }
+
+    /// The memory map changed (CP15 TCM settings or WRAMCNT): drop every cached translation.
+    pub fn map_changed(&mut self) {
+        self.tlb = Default::default();
+    }
+
+    /// The plain-memory translation of the page holding `addr` for `who` (`write`: the write
+    /// view, which differs in the TCMs' load modes): (kind, base offset), or kind 0.
+    fn translate(&self, who: Who, page: u32, write: bool) -> (u8, u32) {
+        let start = page << 14;
+        let kind_of = |l: Loc| -> Option<(u8, usize)> {
+            match l {
+                Loc::Main(o) => Some((MEM_MAIN, o)),
+                Loc::Swram(o) => Some((MEM_SWRAM, o)),
+                Loc::Wram7(o) => Some((MEM_WRAM7, o)),
+                Loc::Itcm(o) => Some((MEM_ITCM, o)),
+                Loc::Dtcm(o) => Some((MEM_DTCM, o)),
+                _ => None,
+            }
+        };
+        let Some((kind, base)) = kind_of(self.loc(who, start, write, true)) else { return (0, 0) };
+        // linear over the whole page: every 4K boundary and the last byte
+        for off in [0x1000u32, 0x2000, 0x3000, 0x3FFF] {
+            match kind_of(self.loc(who, start + off, write, true)) {
+                Some((k, o)) if k == kind && o == base + off as usize => {}
+                _ => return (0, 0),
+            }
+        }
+        (kind, base as u32)
+    }
+
+    #[inline]
+    fn plain(&mut self, who: Who, addr: u32, write: bool) -> Option<(u8, usize)> {
+        let t = who.index() * 2 + write as usize;
+        let page = addr >> 14;
+        let i = page as usize % TLB_SLOTS;
+        if self.tlb[t].tag[i] != page {
+            let (k, b) = self.translate(who, page, write);
+            let e = &mut self.tlb[t];
+            e.tag[i] = page;
+            e.kind[i] = k;
+            e.base[i] = b;
+        }
+        let e = &self.tlb[t];
+        let k = e.kind[i];
+        if k == 0 {
+            return None;
+        }
+        Some((k, e.base[i] as usize + (addr & 0x3FFF) as usize))
+    }
+
+    #[inline]
+    fn plain_mem(&mut self, kind: u8) -> &mut [u8] {
+        match kind {
+            MEM_MAIN => &mut self.mem.main[..],
+            MEM_SWRAM => &mut self.mem.shared_wram[..],
+            MEM_WRAM7 => &mut self.mem.arm7_wram[..],
+            MEM_ITCM => &mut self.mem.itcm[..],
+            _ => &mut self.mem.dtcm[..],
         }
     }
 
@@ -210,6 +305,7 @@ impl System {
             (Who::Arm9, 15) => match self.cp15.write(op1, crn, crm, op2, v) {
                 Some(halt) => {
                     self.halted9 |= halt;
+                    self.map_changed();
                     true
                 }
                 None => false,
@@ -299,12 +395,31 @@ impl System {
     }
 
     /// Read `size` (1, 2, 4) bytes at an aligned `addr` as `who`'s CPU sees it.
+    #[inline]
     pub fn read(&mut self, who: Who, addr: u32, size: u32) -> u32 {
+        if let Some((k, o)) = self.plain(who, addr, false) {
+            let m = self.plain_mem(k);
+            return match size {
+                4 => mem::rd32(m, o & !3),
+                2 => mem::rd16(m, o & !1) as u32,
+                _ => mem::rd8(m, o) as u32,
+            };
+        }
         self.read_ex(who, addr, size, true)
     }
 
     /// Write `size` bytes of `v` at an aligned `addr` as `who`'s CPU sees it.
+    #[inline]
     pub fn write(&mut self, who: Who, addr: u32, v: u32, size: u32) {
+        if let Some((k, o)) = self.plain(who, addr, true) {
+            let m = self.plain_mem(k);
+            match size {
+                4 => mem::wr32(m, o & !3, v),
+                2 => mem::wr16(m, o & !1, v as u16),
+                _ => mem::wr8(m, o, v as u8),
+            }
+            return;
+        }
         self.write_ex(who, addr, v, size, true)
     }
 
@@ -673,7 +788,10 @@ impl System {
                     let b = (v >> (8 * byte)) as u8;
                     match off - 0x240 + byte {
                         r @ 0..=6 => self.vram.set_cnt(r as usize, b),
-                        7 => self.mem.wramcnt = b & 3,
+                        7 => {
+                            self.mem.wramcnt = b & 3;
+                            self.map_changed();
+                        }
                         r => self.vram.set_cnt(r as usize - 1, b),
                     }
                 }

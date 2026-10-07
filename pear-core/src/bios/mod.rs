@@ -260,6 +260,7 @@ impl System {
         let (svc, irq, sys, clear, entry) = match who {
             Who::Arm9 => {
                 let _ = self.cp15.write(0, 1, 0, 0, 0x0001_2078);
+                self.map_changed();
                 let d = self.cp15.dtcm_base;
                 (0x0080_3FC0, 0x0080_3FA0, 0x0080_3EC0, d.wrapping_add(0x3E00), 0x027F_FE24)
             }

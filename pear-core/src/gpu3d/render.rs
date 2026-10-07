@@ -50,6 +50,10 @@ pub struct Renderer<'a> {
     attr: Vec<u32>,
     wbuffer: bool,
     dispcnt: u32,
+    /// The alpha-test reference (0 when the test is off).
+    aref: u32,
+    /// The toon table (6-bit RGB per entry).
+    toon: [[u32; 3]; 32],
 }
 
 #[derive(Clone, Copy, Default)]
@@ -68,6 +72,27 @@ impl Interp {
             depth: v.z as f64,
             c: v.color.map(|c| c as f64 * iw),
             st: v.st.map(|c| c as f64 * iw),
+        }
+    }
+
+    /// `b - a` per component, for `step`.
+    fn diff(a: &Interp, b: &Interp) -> Interp {
+        Interp {
+            inv_w: b.inv_w - a.inv_w,
+            depth: b.depth - a.depth,
+            c: std::array::from_fn(|k| b.c[k] - a.c[k]),
+            st: std::array::from_fn(|k| b.st[k] - a.st[k]),
+        }
+    }
+
+    /// `lerp(a, b, t)` with `d = diff(a, b)`: the same values, the differences taken once.
+    #[inline]
+    fn step(a: &Interp, d: &Interp, t: f64) -> Interp {
+        Interp {
+            inv_w: a.inv_w + d.inv_w * t,
+            depth: a.depth + d.depth * t,
+            c: std::array::from_fn(|k| a.c[k] + d.c[k] * t),
+            st: std::array::from_fn(|k| a.st[k] + d.st[k] * t),
         }
     }
 
@@ -93,6 +118,11 @@ impl<'a> Renderer<'a> {
             attr: vec![0; W * H],
             wbuffer,
             dispcnt: io.store16(0x60) as u32,
+            aref: if io.store16(0x60) & 4 != 0 { (io.store16(0x340) & 31) as u32 } else { 0 },
+            toon: std::array::from_fn(|i| {
+                let t = io.store16(0x380 + 2 * i as u32) as u32;
+                [six(t), six(t >> 5), six(t >> 10)]
+            }),
         }
     }
 
@@ -174,7 +204,10 @@ impl<'a> Renderer<'a> {
     fn fill(&mut self, p: &Polygon, v: &[Vertex]) -> usize {
         let ymin = v.iter().map(|v| v.y).min().unwrap().max(0);
         let ymax = v.iter().map(|v| v.y).max().unwrap().min(H as i32);
-        let ia: Vec<Interp> = v.iter().map(Interp::at).collect();
+        let mut ia = [Interp::default(); 10];
+        for (d, s) in ia.iter_mut().zip(v) {
+            *d = Interp::at(s);
+        }
         let mut covered = 0;
         for y in ymin..ymax {
             let yc = y as f64 + 0.5;
@@ -202,9 +235,10 @@ impl<'a> Renderer<'a> {
             }
             let x0 = ((xl - 0.5).ceil() as i32).max(0);
             let x1 = ((xr - 0.5).ceil() as i32).min(W as i32);
+            let d = Interp::diff(&al, &ar);
             for x in x0..x1 {
                 let t = (x as f64 + 0.5 - xl) / (xr - xl);
-                let at = Interp::lerp(&al, &ar, t);
+                let at = Interp::step(&al, &d, t);
                 self.pixel(p, x as usize, y as usize, &at, false);
                 covered += 1;
             }
@@ -229,7 +263,7 @@ impl<'a> Renderer<'a> {
 
     fn pixel(&mut self, p: &Polygon, x: usize, y: usize, at: &Interp, edge: bool) {
         let i = y * W + x;
-        let w = 1.0 / at.inv_w;
+        let w = if self.wbuffer { 1.0 / at.inv_w } else { 0.0 };
         let depth = if self.wbuffer { (w.clamp(0.0, 16_777_215.0)) as u32 } else { at.depth.clamp(0.0, 16_777_215.0) as u32 };
         let old = self.depth[i];
         let pass = if p.attr & (1 << 14) != 0 { depth.abs_diff(old) <= 0x200 } else { depth < old };
@@ -256,13 +290,13 @@ impl<'a> Renderer<'a> {
             }
         }
 
+        let w = if self.wbuffer { w } else { 1.0 / at.inv_w };
         let vc = at.c.map(|c| (c * w).round().clamp(0.0, 63.0) as u32);
         let st = at.st.map(|c| (c * w).floor() as i32);
         let va = if poly_alpha == 0 || edge && poly_alpha == 0 { 31 } else { poly_alpha };
         let (c, a) = self.shade(p, mode, vc, if poly_alpha == 0 { 31 } else { va }, st);
         // alpha test, and totally transparent pixels are never drawn
-        let aref = if self.dispcnt & 4 != 0 { (self.reg(0x340) & 31) as u32 } else { 0 };
-        if a <= aref || a == 0 {
+        if a <= self.aref || a == 0 {
             return;
         }
         if a == 31 {
@@ -293,10 +327,7 @@ impl<'a> Renderer<'a> {
     /// Texture and blending mode: (6-bit RGB, 5-bit alpha).
     fn shade(&self, p: &Polygon, mode: u32, v: [u32; 3], va: u32, st: [i32; 2]) -> ([u32; 3], u32) {
         let tex = if self.dispcnt & 1 != 0 && mode != 3 { self.texel(p, st) } else { None };
-        let toon = |r: u32| {
-            let t = self.reg(0x380 + 2 * (r >> 1)) as u32;
-            [six(t), six(t >> 5), six(t >> 10)]
-        };
+        let toon = |r: u32| self.toon[(r >> 1) as usize];
         let modulate = |a: u32, b: u32| ((a + 1) * (b + 1) - 1) / 64;
         let alpha_mod = |at: u32| ((at + 1) * (va + 1) - 1) / 32;
         match (mode, tex) {
@@ -330,7 +361,8 @@ impl<'a> Renderer<'a> {
     }
 
     fn pal(&self, addr: usize) -> [u32; 3] {
-        let o = (addr & !1) % self.tpal.len();
+        let o = addr & !1;
+        let o = if o < self.tpal.len() { o } else { o % self.tpal.len() };
         let c = u16::from_le_bytes([self.tpal[o], self.tpal[o + 1]]) as u32;
         [six(c), six(c >> 5), six(c >> 10)]
     }
