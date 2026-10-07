@@ -44,6 +44,14 @@ pub struct Gpu3d {
     tex: Vec<u8>,
     #[cfg_attr(feature = "savestate", serde(skip))]
     tpal: Vec<u8>,
+    /// A parameter buffer kept for the next command (no allocation per command).
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    spare: Vec<u32>,
+    /// The renderer's depth and attribute buffers, kept between frames.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    depth: Vec<u32>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    attr: Vec<u32>,
 }
 
 impl Default for Gpu3d {
@@ -62,6 +70,9 @@ impl Default for Gpu3d {
             half: 0,
             tex: Vec::new(),
             tpal: Vec::new(),
+            spare: Vec::new(),
+            depth: Vec::new(),
+            attr: Vec::new(),
         }
     }
 }
@@ -135,7 +146,12 @@ impl Gpu3d {
                 self.execute(cmd, &[]);
                 continue;
             }
-            let (c, params) = self.cur.get_or_insert_with(|| (cmd, Vec::with_capacity(need)));
+            let spare = &mut self.spare;
+            let (c, params) = self.cur.get_or_insert_with(|| {
+                let mut v = std::mem::take(spare);
+                v.clear();
+                (cmd, v)
+            });
             if *c != cmd {
                 *c = cmd;
                 params.clear();
@@ -144,6 +160,7 @@ impl Gpu3d {
             if params.len() == need {
                 let (c, params) = self.cur.take().unwrap();
                 self.execute(c, &params);
+                self.spare = params;
             }
         }
     }
@@ -171,7 +188,9 @@ impl Gpu3d {
         use crate::vram::Region;
         vram.snapshot(Region::TexImage, &mut self.tex);
         vram.snapshot(Region::TexPalette, &mut self.tpal);
-        let mut r = render::Renderer::new(&self.tex, &self.tpal, io, &mut self.frame, self.render_bits & 2 != 0);
+        self.depth.resize(W * H, 0);
+        self.attr.resize(W * H, 0);
+        let mut r = render::Renderer::new(&self.tex, &self.tpal, io, &mut self.frame, &mut self.depth, &mut self.attr, self.render_bits & 2 != 0);
         r.clear();
         r.draw(&self.render_polys, self.render_bits & 1 != 0);
     }

@@ -269,12 +269,14 @@ impl Vram {
         table[(offset / PAGE) % table.len()].mask != 0
     }
 
+    #[inline]
     pub fn read8(&self, region: Region, offset: usize) -> u8 {
         let mut v = 0;
         self.locate(region, offset, |o| v |= self.data[o]);
         v
     }
 
+    #[inline]
     pub fn read16(&self, region: Region, offset: usize) -> u16 {
         let offset = offset & !1;
         let mut v = 0;
@@ -282,6 +284,7 @@ impl Vram {
         v
     }
 
+    #[inline]
     pub fn read32(&self, region: Region, offset: usize) -> u32 {
         self.read16(region, offset & !3) as u32 | (self.read16(region, (offset & !3) + 2) as u32) << 16
     }

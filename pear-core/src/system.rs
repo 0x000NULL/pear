@@ -196,6 +196,7 @@ impl System {
 
     /// The plain-memory translation of the page holding `addr` for `who` (`write`: the write
     /// view, which differs in the TCMs' load modes): (kind, base offset), or kind 0.
+    #[inline(never)]
     fn translate(&self, who: Who, page: u32, write: bool) -> (u8, u32) {
         let start = page << 14;
         let kind_of = |l: Loc| -> Option<(u8, usize)> {
@@ -219,7 +220,7 @@ impl System {
         (kind, base as u32)
     }
 
-    #[inline]
+    #[inline(always)]
     fn plain(&mut self, who: Who, addr: u32, write: bool) -> Option<(u8, usize)> {
         let t = who.index() * 2 + write as usize;
         let page = addr >> 14;
@@ -239,7 +240,7 @@ impl System {
         Some((k, e.base[i] as usize + (addr & 0x3FFF) as usize))
     }
 
-    #[inline]
+    #[inline(always)]
     fn plain_mem(&mut self, kind: u8) -> &mut [u8] {
         match kind {
             MEM_MAIN => &mut self.mem.main[..],
@@ -395,7 +396,7 @@ impl System {
     }
 
     /// Read `size` (1, 2, 4) bytes at an aligned `addr` as `who`'s CPU sees it.
-    #[inline]
+    #[inline(always)]
     pub fn read(&mut self, who: Who, addr: u32, size: u32) -> u32 {
         if let Some((k, o)) = self.plain(who, addr, false) {
             let m = self.plain_mem(k);
@@ -409,7 +410,7 @@ impl System {
     }
 
     /// Write `size` bytes of `v` at an aligned `addr` as `who`'s CPU sees it.
-    #[inline]
+    #[inline(always)]
     pub fn write(&mut self, who: Who, addr: u32, v: u32, size: u32) {
         if let Some((k, o)) = self.plain(who, addr, true) {
             let m = self.plain_mem(k);
@@ -424,6 +425,7 @@ impl System {
     }
 
     /// `tcm = false`: the system bus view (DMA cannot reach the TCMs).
+    #[inline(never)]
     fn read_ex(&mut self, who: Who, addr: u32, size: u32, tcm: bool) -> u32 {
         let l = self.loc(who, addr, false, tcm);
         match l {
@@ -486,6 +488,7 @@ impl System {
         }
     }
 
+    #[inline(never)]
     fn write_ex(&mut self, who: Who, addr: u32, v: u32, size: u32, tcm: bool) {
         let l = self.loc(who, addr, true, tcm);
         match l {
