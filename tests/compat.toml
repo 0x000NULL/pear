@@ -14,8 +14,8 @@ sha1 = "740105dd2f9719d88b73053bc1638681e6ae9042"
 input = "edgeworth.toml"
 frames = 1500
 shot = [
-    { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb" },
-    { frame = 1500, name = "episode-select", top = "fc1c082b8eca4d9d", bottom = "bc367e32d65a9cce" },
+    { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb", pending = "M7: 3D BG0" },
+    { frame = 1500, name = "episode-select", top = "fc1c082b8eca4d9d", bottom = "bc367e32d65a9cce", pending = "M7: 3D BG0" },
 ]
 
 [[title]]
@@ -62,7 +62,7 @@ sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
 input = "jfa.toml"
 frames = 3000
 shot = [
-    { frame = 600, name = "title", top = "4be5cc45fdb0fd12", bottom = "a8e693b6ca4a9f82" },
+    { frame = 600, name = "title", top = "4be5cc45fdb0fd12", bottom = "a8e693b6ca4a9f82", pending = "M7: 3D BG0" },
     { frame = 2190, name = "dream-dialogue", top = "bb6104c15a992f9f", bottom = "a6100413a9851ede" },
     { frame = 3000, name = "dream-judge", top = "96ccd4bcc4b373d3", bottom = "a6100413a9851ede" },
 ]
@@ -88,8 +88,8 @@ sha1 = "a22713711b5cd58dfbafc9688dadea66c59888ce"
 input = "nsmb.toml"
 frames = 960
 shot = [
-    { frame = 300, name = "select-a-game", top = "95fa4ed50c475455", bottom = "39be91a5a7fab376" },
-    { frame = 960, name = "file-select", top = "00bb6fc638b5974e", bottom = "d20dd92f12429325" },
+    { frame = 300, name = "select-a-game", top = "95fa4ed50c475455", bottom = "39be91a5a7fab376", pending = "M7: 3D BG0" },
+    { frame = 960, name = "file-select", top = "00bb6fc638b5974e", bottom = "d20dd92f12429325", pending = "M7: 3D BG0" },
 ]
 
 [[title]]
@@ -99,5 +99,23 @@ sha1 = "dd2841e98b0301831c617e401d8400f7adc394b0"
 frames = 900
 shot = [
     { frame = 300, name = "logo", top = "3976ce8026cf4e40", bottom = "cd6123546f28841d" },
-    { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "72e0ec5b5d8c8924" },
+    { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "72e0ec5b5d8c8924", pending = "M7: 3D BG0" },
+]
+
+# The M4 exit: Justice for All played by touch alone (tests/inputs/jfa-touch.toml, no buttons):
+# the title, the trial's first choice, Gumshoe's cross-examination (Press: "Hold it!"), the
+# Court Record opened and closed again. JFA draws its touch buttons (the title prompt, the
+# answers, the next-statement arrow, the evidence icons) on 3D BG0: invisible until M7, so
+# every in-game shot is pending.
+[[title]]
+name = "jfa-touch"
+file = "Phoenix Wright - Ace Attorney - Justice for All (USA).nds"
+sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
+input = "jfa-touch.toml"
+frames = 44690
+shot = [
+    { frame = 19990, name = "trial-choice", top = "5c54d5cb4b07a371", bottom = "848f225bfedc680c", pending = "M7: 3D BG0" },
+    { frame = 43000, name = "cross-examination", top = "f6c5b71fc7335e15", bottom = "42edcfc7c60d1991", pending = "M7: 3D BG0" },
+    { frame = 44290, name = "court-record", top = "96cf9e4bfcd440bf", bottom = "99fba13b0fcdcf77", pending = "M7: 3D BG0" },
+    { frame = 44690, name = "after-back", top = "c41b574b94ecff73", bottom = "848f225bfedc680c", pending = "M7: 3D BG0" },
 ]

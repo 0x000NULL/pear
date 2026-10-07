@@ -170,6 +170,34 @@ the choice is made before M7.**
 | New Super Mario Bros. (USA, Australia) | A2DE | a22713711b5cd58dfbafc9688dadea66c59888ce | "Select a Game" menu by frame 300; with `tests/inputs/nsmb.toml` (A) the file select (frame 960). Starting a file leads into 3D scenes: M7 |
 | Professor Layton and the Curious Village (USA, Australia) | A5FE | dd2841e98b0301831c617e401d8400f7adc394b0 | LEVEL-5 logo by frame 300, title screen by frame 900 |
 
+**Played by touch alone (the M4 exit, `tests/inputs/jfa-touch.toml`, no buttons):** Justice
+for All from its title through the dream, the lobby and into court; the judge's first choice
+answered; Gumshoe's cross-examination with Press ("Hold it!"); the Court Record opened and closed
+with Back. Checkpoints `jfa-touch` in tests/compat.toml (frames 19990-44690; the run takes about
+4 minutes). JFA draws its touch buttons on 3D BG0: the title's prompt, the answers to a choice,
+the next-statement arrow and the evidence icons are invisible until M7, although touching where
+they are works; every in-game JFA shot is `pending = "M7: 3D BG0"`. Not done by script: presenting
+evidence (the items cannot be seen to choose one) and a full Episode 1 clear: both are on the
+M7 re-check and on the hand-play list before v0.1.0.
+
+### 3D layer use (before M7)
+
+Frames in which each title issues geometry commands while Engine A's BG0 is in 3D mode and
+displayed, over the frames its checkpoints run (an upper bound: a frame that only swaps buffers
+or loads matrices counts too; M7 gives the exact picture). Every pinned shot inside a span is
+`pending = "M7: 3D BG0"` and is re-reviewed at the M7 exit.
+
+| Title | Frames with 3D | What is drawn there, as far as known |
+|---|---|---|
+| Justice for All | 210-1430, then every frame from 4353 | the title's touch prompt; in play the touch buttons (answers, next-statement arrow, evidence icons) |
+| Edgeworth | 17-1500 (every frame) | not identified |
+| Pokémon Diamond | 605-843 | the title's bottom screen |
+| NSMB | 247-960 | title and menus: not identified; the levels are 3D |
+| Layton | 512-900 | the title: not identified |
+| Days of Ruin | 624-813, 1223-1450 | the battle map |
+| Dual Strike | 612-1120 | not identified |
+| Ecclesia | 103-568 | the intro: not identified |
+
 ### Stand-ins
 
 The interim exit titles (2026-10-07) used before the planned titles arrived; they

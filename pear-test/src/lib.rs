@@ -128,13 +128,20 @@ pub fn header_line(path: &Path, nds: &Nds) -> String {
 }
 
 /// An input script: buttons held from frame `at` (0-based, the frame they are held during) for
-/// `frames` frames.
+/// `frames` frames. With `every = N` the step repeats every N frames until frame `until`
+/// (exclusive), e.g. a tap that keeps advancing dialogue.
 ///
 /// ```toml
 /// [[step]]
 /// at = 30
 /// buttons = ["START"]
 /// frames = 2
+/// [[step]]
+/// at = 1300
+/// touch = [128, 110]
+/// frames = 4
+/// every = 60
+/// until = 18000
 /// ```
 #[derive(serde::Deserialize, Default, Clone)]
 pub struct InputScript {
@@ -151,6 +158,20 @@ pub struct Step {
     pub touch: Option<[u8; 2]>,
     #[serde(default = "one")]
     pub frames: u32,
+    /// Repeat every this many frames ...
+    pub every: Option<u32>,
+    /// ... up to this frame (exclusive; required with `every`).
+    pub until: Option<u32>,
+}
+
+impl Step {
+    /// The step is held during `frame`.
+    pub fn covers(&self, frame: u32) -> bool {
+        match (self.every, self.until) {
+            (Some(n), Some(end)) if n > 0 => frame >= self.at && frame < end && (frame - self.at) % n < self.frames,
+            _ => frame >= self.at && frame < self.at + self.frames,
+        }
+    }
 }
 
 fn one() -> u32 {
@@ -167,7 +188,7 @@ impl InputScript {
     pub fn buttons(&self, frame: u32) -> anyhow::Result<u16> {
         let mut held = 0;
         for s in &self.step {
-            if frame >= s.at && frame < s.at + s.frames {
+            if s.covers(frame) {
                 for b in &s.buttons {
                     held |= button_bit(b).ok_or_else(|| anyhow::anyhow!("unknown button {b}"))?;
                 }
@@ -178,7 +199,7 @@ impl InputScript {
 
     /// The touch position held at `frame` (the last step that covers it wins).
     pub fn touch(&self, frame: u32) -> Option<(u8, u8)> {
-        self.step.iter().rev().filter(|s| frame >= s.at && frame < s.at + s.frames).find_map(|s| s.touch).map(|[x, y]| (x, y))
+        self.step.iter().rev().filter(|s| s.covers(frame)).find_map(|s| s.touch).map(|[x, y]| (x, y))
     }
 }
 
@@ -200,4 +221,24 @@ pub fn run_with_input(nds: &mut Nds, script: &InputScript, frames: u32, mut each
         each(f + 1, nds);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repeating_steps_and_the_last_touch_wins() {
+        let s: InputScript = toml::from_str(
+            "[[step]]\nat = 10\ntouch = [1, 2]\nframes = 2\nevery = 5\nuntil = 21\n\
+             [[step]]\nat = 15\ntouch = [9, 9]\nframes = 1\n\
+             [[step]]\nat = 3\nbuttons = [\"A\"]\nframes = 2\n",
+        )
+        .unwrap();
+        let held: Vec<u32> = (0..30).filter(|&f| s.touch(f).is_some()).collect();
+        assert_eq!(held, [10, 11, 15, 16, 20], "every 5 frames for 2, until 21 (exclusive)");
+        assert_eq!(s.touch(15), Some((9, 9)), "a later step wins");
+        assert_eq!(s.touch(16), Some((1, 2)));
+        assert_eq!((s.buttons(3).unwrap(), s.buttons(5).unwrap()), (1, 0));
+    }
 }

@@ -1,0 +1,63 @@
+# Phoenix Wright: Justice for All, played by touch alone (the M4 exit): no buttons at all.
+# The title's prompt and the choice answers are drawn on the 3D layer (BG0), so until M7 the
+# touches below land on buttons that do not show; the game reacts to them all the same.
+
+# the title: its touch prompt sits at about (128, 70)
+[[step]]
+at = 900
+touch = [128, 70]
+frames = 10
+
+# tap the bottom screen to advance the dialogue: the opening dream, the lobby, into court
+[[step]]
+at = 1300
+touch = [128, 110]
+frames = 4
+every = 60
+until = 19961
+
+# the judge asks "are you ready?": the first answer
+[[step]]
+at = 20000
+touch = [100, 70]
+frames = 4
+
+# on through the trial to Gumshoe's first testimony
+[[step]]
+at = 20080
+touch = [128, 110]
+frames = 4
+every = 60
+until = 43000
+
+# cross-examination: Press ("Hold it!")
+[[step]]
+at = 43000
+touch = [30, 10]
+frames = 4
+
+# the pressed statement's dialogue
+[[step]]
+at = 43100
+touch = [128, 110]
+frames = 4
+every = 60
+until = 43700
+
+# the last line of the pressed statement (a tap on the right half advances it)
+[[step]]
+at = 43800
+touch = [176, 100]
+frames = 4
+
+# Phoenix wonders what to do (a choice): open the Court Record from its button ...
+[[step]]
+at = 44000
+touch = [210, 10]
+frames = 4
+
+# ... and close it again with Back: the choice is back
+[[step]]
+at = 44300
+touch = [30, 180]
+frames = 4
