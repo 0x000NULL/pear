@@ -119,4 +119,13 @@ DSi-only cartridges (unit code 03h) are refused. DSi-enhanced cartridges (02h) r
 
 ## Titles
 
-None checked yet (`PEAR_ROMS` titles arrive for M3).
+Interim exit titles (2026-10-07): stand-ins until the planned titles (Phoenix
+Wright, Pokemon Diamond, NSMB, Mario Kart DS, Metroid Prime Hunters, Layton) are dumped. Read
+only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. No goldens pinned yet.
+
+| Title | Code | sha1 | Result (M3, cart bus) |
+|---|---|---|---|
+| Ace Attorney Investigations: Miles Edgeworth (USA) | C32E | 740105dd2f9719d88b73053bc1638681e6ae9042 | title screen (top) and "New Game" menu (bottom) by frame 600 |
+| Advance Wars: Days of Ruin (USA) (En,Fr,Es) | YW2E | d7ac135e1144729839881dae29a1184c88ed6b2c | logo (top) and "TOUCH TO START" (bottom) by frame 600 |
+| Advance Wars: Dual Strike (USA, Australia) | AWRE | 5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9 | intro story panels with SKIP button by frame 600 |
+| Akumajou Dracula: Ubawareta Kokuin (Japan) (Order of Ecclesia) | YR9J | 33af5d6dc9fc2bb1c890d63d2e11cb959055748b | intro cutscene by frame 900. Earlier "data load failed": its save-header write sends data from the command's own function, which fooled the address-width detection (fixed: writes use the width reads showed) |

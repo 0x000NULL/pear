@@ -11,6 +11,7 @@
 
 use crate::bios::Hle;
 use crate::cart::Cart;
+use crate::cart::bus::{CartBus, IRQ_CART_DONE};
 use crate::cp15::Cp15;
 use crate::dma::{Dma, Timing};
 use crate::io::{self, Io, IRQ_IPCSYNC};
@@ -56,6 +57,8 @@ impl Who {
 
 /// IPCFIFORECV.
 const FIFO_RECV: u32 = 0x0410_0000;
+/// Gamecard bus data in.
+const CART_DATA: u32 = 0x0410_0010;
 
 pub struct System {
     pub mem: Memory,
@@ -75,6 +78,10 @@ pub struct System {
     pub rtc: Rtc,
     /// 2D engine state outside the registers, capture, main memory display FIFO.
     pub video: Video,
+    /// Gamecard bus state (ROMCTRL, command, data port, AUXSPI and the backup chip).
+    pub cartbus: CartBus,
+    /// Program counter of the instruction each CPU is executing ([ARM9, ARM7]).
+    pub cur_pc: [u32; 2],
     pub cart: Cart,
     /// The synthesized SPI FLASH image.
     pub firmware: Vec<u8>,
@@ -109,6 +116,8 @@ impl System {
             spi: Spi::default(),
             rtc: Rtc::default(),
             video: Video::default(),
+            cartbus: CartBus::default(),
+            cur_pc: [0; 2],
             cart,
             firmware,
             keyinput: 0x03FF,
@@ -276,11 +285,19 @@ impl System {
         let l = self.loc(who, addr, false, tcm);
         match l {
             Loc::Io => {
-                if addr & 0xFFF0_0000 == FIFO_RECV & 0xFFF0_0000 && addr & 0x00F0_0000 == 0x0010_0000 {
+                if addr & !3 == FIFO_RECV {
                     let before = self.fifo.snapshot();
                     let v = self.fifo.receive(who.index());
                     self.fifo_edges(before);
                     return v;
+                }
+                if addr & !3 == CART_DATA {
+                    let (v, done) = self.cartbus.read_data();
+                    if done && self.cartbus.auxspicnt & 0x4000 != 0 {
+                        let owner = self.cart_owner();
+                        self.raise(owner, IRQ_CART_DONE);
+                    }
+                    return v >> ((addr & 3) * 8);
                 }
                 match size {
                     4 => self.io_read16(who, addr) as u32 | (self.io_read16(who, addr + 2) as u32) << 16,
@@ -401,6 +418,13 @@ impl System {
                 (self.io(who).ipcsync & 0x4F00) | ((other_out >> 8) & 0xF)
             }
             (0x184, _) => self.fifo.read_cnt(w),
+            (0x1A0, _) => self.cartbus.auxspicnt & !0x80,
+            (0x1A2, _) => self.cartbus.io_store_aux as u16,
+            (0x1A4 | 0x1A6, _) => io::half32(self.cartbus.read_romctrl(), off),
+            (0x1A8..=0x1AF, _) => {
+                let i = (off - 0x1A8) as usize;
+                self.cartbus.cmd[i] as u16 | (self.cartbus.cmd[i + 1] as u16) << 8
+            }
             (0x208 | 0x20A, _) => io::half32(self.io(who).ime, off),
             (0x210 | 0x212, _) => io::half32(self.io(who).ie, off),
             (0x214 | 0x216, _) => io::half32(self.io(who).if_, off),
@@ -449,6 +473,47 @@ impl System {
             }
             (0x006, _) => {}
             (0x0B0..=0x0EF, _) => self.dma_write(who, off, v, mask),
+            (0x1A0, _) => {
+                let c = &mut self.cartbus;
+                c.auxspicnt = (c.auxspicnt & !mask) | (v & mask & 0xE043);
+                if c.auxspicnt & 0x8000 == 0 {
+                    c.backup.deselect();
+                }
+            }
+            (0x1A2, _) => {
+                let c = &mut self.cartbus;
+                if mask & 0xFF != 0 && c.auxspicnt & 0xA000 == 0xA000 {
+                    let pc = self.cur_pc[who.index()];
+                    let r = c.backup.transfer(v as u8, pc);
+                    c.io_store_aux = r;
+                    if let Some(log) = &mut c.log {
+                        log.push(format!("aux {:02x} -> {r:02x} pc {pc:08x} cnt {:04x}", v as u8, c.auxspicnt));
+                    }
+                    if c.auxspicnt & 0x40 == 0 {
+                        c.backup.deselect();
+                    }
+                }
+            }
+            (0x1A4 | 0x1A6, _) => {
+                let romctrl = io::merge32(self.cartbus.romctrl, off, v, mask);
+                if off == 0x1A6 && mask & 0x8000 != 0 {
+                    let started = self.cartbus.write_romctrl(romctrl, &self.cart.rom, self.cart.chip_id);
+                    if started {
+                        self.cart_started();
+                    }
+                } else {
+                    self.cartbus.romctrl = (romctrl & !(1 << 31)) | (self.cartbus.romctrl & (1 << 31));
+                }
+            }
+            (0x1A8..=0x1AF, _) => {
+                let i = (off - 0x1A8) as usize;
+                if mask & 0xFF != 0 {
+                    self.cartbus.cmd[i] = v as u8;
+                }
+                if mask & 0xFF00 != 0 {
+                    self.cartbus.cmd[i + 1] = (v >> 8) as u8;
+                }
+            }
             (0x100..=0x10F, _) => {
                 let n = ((off - 0x100) / 4) as usize;
                 self.run_timers(who);
@@ -615,10 +680,45 @@ impl System {
                 c.cnt = io::merge32(c.cnt, off, v, mask);
                 if !was && c.enabled() {
                     c.latch(arm9, n);
-                    if c.timing(arm9) == Timing::Immediate {
-                        self.run_dma(who, n);
+                    match c.timing(arm9) {
+                        Timing::Immediate => self.run_dma(who, n),
+                        Timing::DsCart if self.cartbus.pending() && who == self.cart_owner() => self.cart_dma(),
+                        _ => {}
                     }
                 }
+            }
+        }
+    }
+
+    /// The CPU that owns the gamecard bus (EXMEMCNT.11: 0 = ARM9, 1 = ARM7).
+    pub fn cart_owner(&self) -> Who {
+        if self.io9.store16(0x204) & 0x0800 != 0 { Who::Arm7 } else { Who::Arm9 }
+    }
+
+    /// A gamecard block started: an empty one completes at once; otherwise feed card DMA.
+    fn cart_started(&mut self) {
+        if !self.cartbus.pending() {
+            if self.cartbus.auxspicnt & 0x4000 != 0 {
+                let owner = self.cart_owner();
+                self.raise(owner, IRQ_CART_DONE);
+            }
+            return;
+        }
+        self.cart_dma();
+    }
+
+    /// Card DMA: a channel in "DS cartridge" mode moves one word per data-ready, so run it until
+    /// the block is drained (or no channel takes it).
+    fn cart_dma(&mut self) {
+        let owner = self.cart_owner();
+        for _ in 0..0x1000 {
+            if !self.cartbus.pending() {
+                break;
+            }
+            let before = self.cartbus.remaining();
+            self.dma_trigger(owner, Timing::DsCart);
+            if self.cartbus.remaining() == before {
+                break;
             }
         }
     }

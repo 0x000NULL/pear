@@ -1,6 +1,8 @@
-//! The game card: the ROM image, its header, and (later) the KEY2 command protocol and the save
-//! chip on AUXSPI.
+//! The game card: the ROM image, its header, the command protocol after boot (`bus`) and the
+//! save chip on AUXSPI (`backup`).
 
+pub mod backup;
+pub mod bus;
 pub mod header;
 
 pub use header::{BootBinary, Header, HeaderError, SecureArea};

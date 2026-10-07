@@ -124,6 +124,7 @@ impl Nds {
                 }
                 bus9.sys.halted9 = false;
             }
+            bus9.sys.cur_pc[0] = self.arm9.regs.r[15];
             self.arm9.step(&mut bus9);
         }
         let mut bus7 = Arm7Bus { sys: &mut self.sys };
@@ -135,6 +136,7 @@ impl Nds {
                 }
                 bus7.sys.halted7 = false;
             }
+            bus7.sys.cur_pc[1] = self.arm7.regs.r[15];
             self.arm7.step(&mut bus7);
         }
     }
