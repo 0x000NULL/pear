@@ -291,8 +291,11 @@ tests/compat.toml; frame numbers keep counting across the reboot).
 
 Sizes: the address width settles the image at 0.5K, 64K or 1M, so Diamond's 512K FLASH is saved
 as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K, 256K, 512K,
-1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected; a save-type
-table keyed on the game code is owed before v0.1.0 (PROGRESS, open thread 7).
+1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected. A save-type table
+keyed on the game code would settle them, but no published per-game list under a reusable
+licence was found (docs/CLEAN-ROOM.md, "Declined for want of a clean source"), so v0.1.0 ships
+the heuristic: a FLASH game's `.sav` is 1M even when its chip is smaller. Pear itself reads such a
+file back correctly; another tool or a flash cart may want it trimmed to the chip's real size.
 
 ### 3D layer use (survey before M7)
 
