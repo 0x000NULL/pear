@@ -6,7 +6,7 @@ use pear_core::pear_arm::cpu::disasm;
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let rom = std::path::PathBuf::from(args.get(1).expect("rom"));
-    let arm9 = args.get(2).map_or(true, |s| s != "arm7");
+    let arm9 = args.get(2).is_none_or(|s| s != "arm7");
     let n: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(50);
     let mut nds = pear_test::open(&rom)?;
     for _ in 0..n {

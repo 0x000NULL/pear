@@ -66,7 +66,7 @@ pub fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u16) {
             let rd = (op & 7) as usize;
             let imm = (op >> 6) & 0x1F;
             match (op >> 11) & 3 {
-                0 => bus.write32(rb.wrapping_add(imm << 2) & !3, cpu.regs.r[rd], Access::N),
+                0 => bus.write32(rb.wrapping_add(imm << 2), cpu.regs.r[rd], Access::N),
                 1 => {
                     cpu.regs.r[rd] = cpu.load_word(bus, rb.wrapping_add(imm << 2), Access::N);
                     bus.idle(1);

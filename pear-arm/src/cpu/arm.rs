@@ -296,7 +296,7 @@ fn swap<B: Bus>(cpu: &mut Cpu, bus: &mut B, op: u32) {
         v
     } else {
         let v = cpu.load_word(bus, rn, Access::N);
-        bus.write32(rn & !3, rm, Access::N);
+        bus.write32(rn, rm, Access::N);
         v
     };
     bus.idle(1);

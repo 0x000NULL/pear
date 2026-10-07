@@ -365,7 +365,7 @@ impl Cpu {
         }
     }
 
-    /// LDRSH: sign-extended halfword; an odd address degrades to a sign-extended byte.
+    /// LDRSH: sign-extended halfword; an odd address degrades to the sign-extended odd byte.
     #[inline]
     pub(crate) fn load_signed_half<B: Bus>(
         &mut self,
@@ -374,7 +374,8 @@ impl Cpu {
         a: Access,
     ) -> u32 {
         if addr & 1 != 0 {
-            bus.read8(addr, a) as i8 as i32 as u32
+            // The ARM7 still does a halfword access and keeps the odd (high) byte.
+            (bus.read16(addr, a) >> 8) as i8 as i32 as u32
         } else {
             bus.read16(addr, a) as i16 as i32 as u32
         }
@@ -435,7 +436,7 @@ impl Cpu {
                 if rlist & (1 << i) == 0 {
                     continue;
                 }
-                let v = bus.read32(addr & !3, access);
+                let v = bus.read32(addr, access);
                 addr = addr.wrapping_add(4);
                 access = Self::seq_access(bus, addr);
                 if i == 15 {
@@ -466,7 +467,7 @@ impl Cpu {
                 } else {
                     self.regs.r[i]
                 };
-                bus.write32(addr & !3, v, access);
+                bus.write32(addr, v, access);
                 addr = addr.wrapping_add(4);
                 access = Self::seq_access(bus, addr);
                 if first && writeback {
