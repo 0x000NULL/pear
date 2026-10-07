@@ -81,12 +81,17 @@ impl Nds {
         for line in 0..LINES {
             let base = self.time;
             self.begin_line(line);
+            let mut video = std::mem::take(&mut self.sys.video);
+            video.line_start(&mut self.sys, line);
+            self.sys.video = video;
             if line == SCREEN_H as u16 {
-                crate::video::render(&self.sys, &mut self.top, &mut self.bottom);
                 self.sys.dma_trigger(Who::Arm9, Timing::VBlank);
                 self.sys.dma_trigger(Who::Arm7, Timing::VBlank);
             }
             self.run_to(base + HBLANK_START);
+            if line < SCREEN_H as u16 {
+                self.draw_line(line as usize);
+            }
             self.hblank(line);
             self.run_to(base + ARM7_CYCLES_PER_LINE);
         }
@@ -132,6 +137,22 @@ impl Nds {
             }
             self.arm7.step(&mut bus7);
         }
+    }
+
+    /// Draw one visible line (at the start of its HBlank).
+    fn draw_line(&mut self, line: usize) {
+        // Main memory display: the FIFO is fed by DMA (start mode 4), 8 pixels per transfer.
+        if (self.sys.io9.store16(2) & 3) == 3 {
+            for _ in 0..64 {
+                if self.sys.video.mmem_fifo.len() >= SCREEN_W {
+                    break;
+                }
+                self.sys.dma_trigger(Who::Arm9, Timing::MainMemoryDisplay);
+            }
+        }
+        let mut video = std::mem::take(&mut self.sys.video);
+        video.render_line(&mut self.sys, line, &mut self.top, &mut self.bottom);
+        self.sys.video = video;
     }
 
     /// HBlank: DISPSTAT.1, its interrupt, and (visible lines only) ARM9 HBlank DMA.

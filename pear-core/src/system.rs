@@ -20,6 +20,7 @@ use crate::mem::{self, Memory};
 use crate::rtc::Rtc;
 use crate::spi::Spi;
 use crate::timers::Timers;
+use crate::video::Video;
 use crate::vram::{Region, Vram};
 use pear_arm::{Access, Bus, Regs};
 
@@ -72,6 +73,8 @@ pub struct System {
     /// ARM7 SPI bus: power management, firmware FLASH, touch screen.
     pub spi: Spi,
     pub rtc: Rtc,
+    /// 2D engine state outside the registers, capture, main memory display FIFO.
+    pub video: Video,
     pub cart: Cart,
     /// The synthesized SPI FLASH image.
     pub firmware: Vec<u8>,
@@ -105,6 +108,7 @@ impl System {
             hle: Default::default(),
             spi: Spi::default(),
             rtc: Rtc::default(),
+            video: Video::default(),
             cart,
             firmware,
             keyinput: 0x03FF,
@@ -548,6 +552,16 @@ impl System {
                 let m = (mask as u64) << sh;
                 self.math.sqrt_param = (self.math.sqrt_param & !m) | ((v as u64) << sh & m);
                 self.math.sqrt();
+            }
+            (0x28..=0x2F | 0x38..=0x3F | 0x1028..=0x102F | 0x1038..=0x103F, Who::Arm9) => {
+                self.io9.set_store16(off, v, mask);
+                self.video.ref_written(off >= 0x1000, off & 0xFFF);
+            }
+            (0x68 | 0x6A, Who::Arm9) => {
+                // DISP_MMEM_FIFO: two pixels per word, one per halfword written.
+                if mask == 0xFFFF && self.video.mmem_fifo.len() < 0x2000 {
+                    self.video.mmem_fifo.push_back(v);
+                }
             }
             (0x300, _) => {
                 let io = self.io(who);

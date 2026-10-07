@@ -14,12 +14,14 @@ export PATH
 
 # Pear's own test ROMs (MIT): every tests/roms/<name>/Makefile, built with BlocksDS.
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# tests/roms/common (shared headers) is copied next to each ROM's sources as common/.
 for mk in "$HERE"/tests/roms/*/Makefile; do
     [ -f "$mk" ] || continue
     d="$(dirname "$mk")"
     n="$(basename "$d")"
     W="$(mktemp -d)"
     cp -r "$d/." "$W/"
+    cp -r "$HERE/tests/roms/common" "$W/common"
     make -C "$W" >/dev/null
     cp "$W/$n.nds" "$OUT/"
     rm -rf "$W"

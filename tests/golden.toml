@@ -9,17 +9,17 @@ path = "armwrestler/armwrestler.nds"
 input = "armwrestler.toml"
 frames = 380
 shot = [
-    { frame = 29, name = "menu", top = "1b02e7cd1961e3e1" },
-    { frame = 55, name = "arm-alu-1", top = "c206cb3a44a5f703" },
-    { frame = 85, name = "arm-alu-2-misc", top = "dd247665f5b89566" },
-    { frame = 115, name = "arm-load-1", top = "330dcc84586235dd" },
-    { frame = 145, name = "arm-load-2", top = "d8bfe1c94087b549" },
-    { frame = 175, name = "arm-ldm-stm", top = "081471da600b55ed" },
-    { frame = 245, name = "thumb-alu", top = "03b2e0cbe5f40ebe" },
-    { frame = 275, name = "thumb-ldr-str", top = "d39dc121926bad5c" },
+    { frame = 29, name = "menu", top = "34364e5106b45ea1" },
+    { frame = 55, name = "arm-alu-1", top = "9ad6d4d4e3372dd4" },
+    { frame = 85, name = "arm-alu-2-misc", top = "e2992129a7906e06" },
+    { frame = 115, name = "arm-load-1", top = "49a1cc5f5fa99f53" },
+    { frame = 145, name = "arm-load-2", top = "79bb8dbe4c44f60c" },
+    { frame = 175, name = "arm-ldm-stm", top = "92bdf3d59d77843f" },
+    { frame = 245, name = "thumb-alu", top = "57b6ea251eb974e2" },
+    { frame = 275, name = "thumb-ldr-str", top = "e98e0ac666675942" },
     # thumbwrestler's LDM/STM page has no tests (its _test2 only draws the title)
-    { frame = 305, name = "thumb-ldm-stm", top = "4e4d62173f28d775" },
-    { frame = 375, name = "arm-v5te", top = "e8b2fabed5e6cb74" },
+    { frame = 305, name = "thumb-ldm-stm", top = "9c0a2a098aa6dfd4" },
+    { frame = 375, name = "arm-v5te", top = "5b846fa4e4d1b15e" },
 ]
 
 # A passing rockwrestler test clears the screen and draws "OK" (a failure draws "FAIL nnn"), so
@@ -30,22 +30,22 @@ path = "rockwrestler/rockwrestler.nds"
 input = "rockwrestler.toml"
 frames = 980
 shot = [
-    { frame = 70, name = "armv4-condition-codes", top = "ab7aef078391f14e" },
-    { frame = 155, name = "armv5-menu", top = "7682e661c207d335" },
-    { frame = 180, name = "armv5-clz", top = "ab7aef078391f14e" },
-    { frame = 240, name = "armv5-qadd-qsub", top = "ab7aef078391f14e" },
-    { frame = 300, name = "armv5-qdadd-qdsub", top = "ab7aef078391f14e" },
-    { frame = 360, name = "armv5-smulxy", top = "ab7aef078391f14e" },
-    { frame = 420, name = "armv5-smlaxy", top = "ab7aef078391f14e" },
-    { frame = 480, name = "armv5-smulwy", top = "ab7aef078391f14e" },
-    { frame = 540, name = "armv5-smlawy", top = "ab7aef078391f14e" },
-    { frame = 600, name = "armv5-smlalxy", top = "ab7aef078391f14e" },
-    { frame = 660, name = "armv5-blx", top = "ab7aef078391f14e" },
-    { frame = 720, name = "armv5-ldr-pop-ldm-r15", top = "ab7aef078391f14e" },
-    { frame = 755, name = "armv5-menu-at-ldm-stm", top = "03eac856fdd2f480" },
-    { frame = 780, name = "armv5-ldm-stm", top = "ab7aef078391f14e" },
-    { frame = 915, name = "memory-menu-at-tcm", top = "34ae10f34667c194" },
-    { frame = 950, name = "memory-tcm", top = "ab7aef078391f14e" },
+    { frame = 70, name = "armv4-condition-codes", top = "8c09f9e4c191e0ec" },
+    { frame = 155, name = "armv5-menu", top = "3cbd450be4920664" },
+    { frame = 180, name = "armv5-clz", top = "8c09f9e4c191e0ec" },
+    { frame = 240, name = "armv5-qadd-qsub", top = "8c09f9e4c191e0ec" },
+    { frame = 300, name = "armv5-qdadd-qdsub", top = "8c09f9e4c191e0ec" },
+    { frame = 360, name = "armv5-smulxy", top = "8c09f9e4c191e0ec" },
+    { frame = 420, name = "armv5-smlaxy", top = "8c09f9e4c191e0ec" },
+    { frame = 480, name = "armv5-smulwy", top = "8c09f9e4c191e0ec" },
+    { frame = 540, name = "armv5-smlawy", top = "8c09f9e4c191e0ec" },
+    { frame = 600, name = "armv5-smlalxy", top = "8c09f9e4c191e0ec" },
+    { frame = 660, name = "armv5-blx", top = "8c09f9e4c191e0ec" },
+    { frame = 720, name = "armv5-ldr-pop-ldm-r15", top = "8c09f9e4c191e0ec" },
+    { frame = 755, name = "armv5-menu-at-ldm-stm", top = "46fbc4e89c48c218" },
+    { frame = 780, name = "armv5-ldm-stm", top = "8c09f9e4c191e0ec" },
+    { frame = 915, name = "memory-menu-at-tcm", top = "7c02eccdaf7e143f" },
+    { frame = 950, name = "memory-tcm", top = "8c09f9e4c191e0ec" },
 ]
 
 # M2: IPC, DS MATH and memory control (WRAM / VRAM banking, which also needs IPCSYNC and the FIFO).
@@ -55,19 +55,19 @@ path = "rockwrestler/rockwrestler.nds"
 input = "rockwrestler-system.toml"
 frames = 900
 shot = [
-    { frame = 110, name = "ipcsync", top = "ab7aef078391f14e" },
-    { frame = 185, name = "ipcfifo", top = "ab7aef078391f14e" },
-    { frame = 217, name = "ipc-menu", top = "9a50e22dfc25fa85" },
-    { frame = 260, name = "ipcfifo-irq", top = "ab7aef078391f14e" },
-    { frame = 385, name = "sqrt-32", top = "ab7aef078391f14e" },
-    { frame = 460, name = "sqrt-64", top = "ab7aef078391f14e" },
-    { frame = 535, name = "div-32-32", top = "ab7aef078391f14e" },
-    { frame = 610, name = "div-64-32", top = "ab7aef078391f14e" },
-    { frame = 642, name = "ds-math-menu", top = "1412301d1bce3984" },
-    { frame = 685, name = "div-64-64", top = "ab7aef078391f14e" },
-    { frame = 810, name = "wram-cnt", top = "ab7aef078391f14e" },
-    { frame = 842, name = "memory-menu", top = "d8fbdea551a1d764" },
-    { frame = 885, name = "vram-cnt", top = "ab7aef078391f14e" },
+    { frame = 110, name = "ipcsync", top = "8c09f9e4c191e0ec" },
+    { frame = 185, name = "ipcfifo", top = "8c09f9e4c191e0ec" },
+    { frame = 217, name = "ipc-menu", top = "7702f5de389b997a" },
+    { frame = 260, name = "ipcfifo-irq", top = "8c09f9e4c191e0ec" },
+    { frame = 385, name = "sqrt-32", top = "8c09f9e4c191e0ec" },
+    { frame = 460, name = "sqrt-64", top = "8c09f9e4c191e0ec" },
+    { frame = 535, name = "div-32-32", top = "8c09f9e4c191e0ec" },
+    { frame = 610, name = "div-64-32", top = "8c09f9e4c191e0ec" },
+    { frame = 642, name = "ds-math-menu", top = "c4b81a552bf0b3eb" },
+    { frame = 685, name = "div-64-64", top = "8c09f9e4c191e0ec" },
+    { frame = 810, name = "wram-cnt", top = "8c09f9e4c191e0ec" },
+    { frame = 842, name = "memory-menu", top = "d6f91d7c55f06498" },
+    { frame = 885, name = "vram-cnt", top = "8c09f9e4c191e0ec" },
 ]
 
 # Pear's own test ROMs (tests/roms, MIT), built into PEAR_TESTS_DIR/built by
@@ -95,4 +95,17 @@ input = "sysio.toml"
 frames = 150
 shot = [
     { frame = 150, name = "rtc-firmware-touch", top = "24110f88b6c1c4f1", bottom = "3ec26970ef7655df" },
+]
+
+# bg2d: Engine A BG modes, one page per 40 frames; the bottom screen describes each page.
+[[rom]]
+name = "bg2d"
+path = "built/bg2d.nds"
+frames = 200
+shot = [
+    { frame = 36, name = "text", top = "1cc002260a96062c", bottom = "c5b9b14f39f02fa3" },
+    { frame = 76, name = "affine", top = "de801405228499d5" },
+    { frame = 116, name = "extended", top = "c368e044562c954b" },
+    { frame = 156, name = "direct-bitmap", top = "19ecb96c2e97ac49" },
+    { frame = 196, name = "large-bitmap", top = "e6dfd01560645bea" },
 ]
