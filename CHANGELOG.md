@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 — unreleased
+## v0.1.0 — 2026-10-07
 
 The first release of Pear, a Nintendo DS emulator written from scratch in Rust from public
 documentation (GBATEK and the ARM manuals). It needs only a cartridge image: it boots the game
