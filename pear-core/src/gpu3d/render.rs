@@ -142,6 +142,13 @@ fn covers_any(v: &[Vertex], ya: usize, yb: usize) -> bool {
     (ymin..ymax).any(|y| span(v, y).is_some_and(|(_, _, x0, x1, _, _)| x1 > x0))
 }
 
+/// A polygon in drawing order, with the rows its vertices span (inclusive).
+pub struct Ordered<'p> {
+    pub p: &'p Polygon,
+    ymin: i32,
+    ymax: i32,
+}
+
 /// A polygon's attributes and texture parameters, decoded once for all its pixels.
 struct Ctx {
     mode: u32,
@@ -310,7 +317,7 @@ impl<'a> Renderer<'a> {
 
     /// The order polygons are drawn in: opaque ones in order, then translucent ones (sorted by
     /// their top unless `manual`).
-    pub fn order<'p>(polys: &'p [Polygon], manual: bool, dispcnt: u32) -> Vec<&'p Polygon> {
+    pub fn order<'p>(polys: &'p [Polygon], manual: bool, dispcnt: u32) -> Vec<Ordered<'p>> {
         let translucent = |p: &Polygon| {
             let a = (p.attr >> 16) & 31;
             let fmt = (p.tex >> 26) & 7;
@@ -327,12 +334,21 @@ impl<'a> Renderer<'a> {
         }
         opaque.extend(trans);
         opaque
+            .into_iter()
+            .map(|p| {
+                let ys = p.verts[..p.n as usize].iter().map(|v| v.y);
+                Ordered { p, ymin: ys.clone().min().unwrap_or(0), ymax: ys.max().unwrap_or(-1) }
+            })
+            .collect()
     }
 
-    /// Draw the polygons in `order` (`Renderer::order`) into this renderer's rows.
-    pub fn draw(&mut self, order: &[&Polygon]) {
-        for p in order {
-            self.polygon(p);
+    /// Draw the polygons in `order` (`Renderer::order`) into this renderer's rows; a polygon
+    /// (its fill and its edges) only reaches the rows between its top and bottom vertices.
+    pub fn draw(&mut self, order: &[Ordered]) {
+        for o in order {
+            if o.ymax >= self.y0 as i32 && o.ymin < self.y1 as i32 {
+                self.polygon(o.p);
+            }
         }
     }
 

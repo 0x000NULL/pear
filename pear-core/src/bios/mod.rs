@@ -136,6 +136,7 @@ impl System {
 
     /// Service `swi num` from `who` (r15 = the following instruction). False = take the real
     /// SWI exception.
+    #[inline(never)]
     pub fn swi(&mut self, who: Who, num: u8, regs: &mut Regs) -> bool {
         let arm9 = who == Who::Arm9;
         let r = &mut regs.r;
@@ -430,6 +431,7 @@ impl System {
     }
 
     /// The CPU reached `regs.r[15]`; if it is the callback stub, continue the session.
+    #[inline(never)]
     pub fn hle_resume(&mut self, who: Who, regs: &mut Regs) -> bool {
         if regs.r[15] & !1 != Self::stub_addr(who) {
             return false;

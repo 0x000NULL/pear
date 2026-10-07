@@ -92,34 +92,39 @@ impl Default for Gpu3d {
     }
 }
 
-/// Draw a job's polygons into its picture: horizontal bands, one per thread, which give the
-/// same pixels as one pass (render::Renderer::new).
+/// Draw a job's polygons into its picture: chunks of `CHUNK` rows dealt round-robin to the
+/// threads (polygons cluster on the screen, so this balances them), each chunk drawn on its own;
+/// a pixel depends only on the ordered polygons, so this gives the same pixels as one pass
+/// (render::Renderer::new).
 fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
+    const CHUNK: usize = 8;
     j.frame.resize(W * H, 0);
     j.depth.resize(W * H, 0);
     j.attr.resize(W * H, 0);
     let order = render::Renderer::order(&j.polys, manual, regs.dispcnt);
-    let bands = render_threads();
-    let rows = H.div_ceil(bands);
+    let threads = render_threads();
     let (tex, tpal) = (&j.tex[..], &j.tpal[..]);
-    let chunks = j.frame.chunks_mut(rows * W).zip(j.depth.chunks_mut(rows * W)).zip(j.attr.chunks_mut(rows * W));
+    let mut work: Vec<Vec<_>> = (0..threads).map(|_| Vec::new()).collect();
+    let chunks = j.frame.chunks_mut(CHUNK * W).zip(j.depth.chunks_mut(CHUNK * W)).zip(j.attr.chunks_mut(CHUNK * W));
+    for (k, ((color, depth), attr)) in chunks.enumerate() {
+        work[k % threads].push((k * CHUNK, color, depth, attr));
+    }
     let order = &order;
-    std::thread::scope(|sc| {
-        let mut first = None;
-        for (k, ((color, depth), attr)) in chunks.enumerate() {
-            let job = move || {
-                let mut r = render::Renderer::new(tex, tpal, regs, k * rows, color, depth, attr, wbuffer);
-                r.clear();
-                r.draw(order);
-            };
-            if k == 0 {
-                first = Some(job);
-            } else {
-                sc.spawn(job);
-            }
+    let run = move |list: Vec<(usize, &mut [u32], &mut [u32], &mut [u32])>| {
+        for (y0, color, depth, attr) in list {
+            let mut r = render::Renderer::new(tex, tpal, regs, y0, color, depth, attr, wbuffer);
+            r.clear();
+            r.draw(order);
         }
-        if let Some(mut job) = first {
-            job();
+    };
+    std::thread::scope(|sc| {
+        let mut work = work.into_iter();
+        let first = work.next();
+        for list in work {
+            sc.spawn(move || run(list));
+        }
+        if let Some(list) = first {
+            run(list);
         }
     });
 }

@@ -292,6 +292,7 @@ impl System {
     }
 
     /// MRC: only the ARM9 has a coprocessor (CP15); everything else is Undefined.
+    #[inline(never)]
     pub fn cp_read(&mut self, who: Who, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32) -> Option<u32> {
         match (who, cp) {
             (Who::Arm9, 15) => self.cp15.read(op1, crn, crm, op2),
@@ -301,6 +302,7 @@ impl System {
 
     /// MCR: a Wait For Interrupt command halts the ARM9 until an enabled interrupt is pending.
     #[allow(clippy::too_many_arguments)]
+    #[inline(never)]
     pub fn cp_write(&mut self, who: Who, cp: u32, op1: u32, crn: u32, crm: u32, op2: u32, v: u32) -> bool {
         match (who, cp) {
             (Who::Arm9, 15) => match self.cp15.write(op1, crn, crm, op2, v) {
