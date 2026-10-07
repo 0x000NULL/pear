@@ -72,6 +72,32 @@ test and stack bits 0. Only the IRQ condition (bits 30-31) is writable; the GXFI
 acknowledge. Without it Pokémon Diamond hangs on its title screen: it polls bit 25 before
 writing more geometry commands.
 
+### Wifi hardware (M5)
+
+`pear-core/src/wifi.rs`, from GBATEK "DS Wifi I/O Map", "DS Wifi Baseband Chip (BB)", "DS Wifi
+RF Chip" and "DS Wifi Unused Registers": the ARM7's 04800000h-0480FFFFh region with its mirrors,
+the register file with each port's writable bits and reset value, W_ID 1440h (original DS), the
+8K wifi RAM (with the W_RXBUF_RD_DATA / W_TXBUF_WR_DATA ports), W_RANDOM (GBATEK's 11-bit
+generator, latched per read), W_US_COUNT (1 MHz while W_US_COUNTCNT and W_POWER_US allow),
+W_IF/W_IE with the ARM7 IRQ 24, the power-state registers, the BB serial port (the MM3155's
+69h registers: chip ID 6Dh, its read-only and R/W ranges) and the RF serial port (type 2, 18-bit
+registers that read back). 8-bit writes are ignored, unlisted ports read FFFFh. Nothing is ever
+sent or received; beacons, multiplay, the compare IRQs and POWCNT2 gating are not modelled.
+
+Before it the region read zero, the SDK's wifi driver failed its register checks and Pokémon
+Diamond's main menu, which starts the driver when a save exists, said "A communication error
+has occurred". With it the main menu reads the save. The driver's longer start-up moves three
+stand-in checkpoints one frame later, bit-identical pictures (Days of Ruin title, Dual Strike
+intro: 600 -> 601; Ecclesia intro cutscene: 1800 -> 1801).
+
+### Empty GBA slot (M5)
+
+GBATEK "DS Memory Control - Cartridges and Main RAM": with no cartridge the ROM region
+(08000000h-09FFFFFFh) reads increasing halfwords Addr/2, ORed with FE08h at the 10-cycle first
+access time and FFFFh at 18 cycles (EXMEMCNT bits 2-3 of the reading CPU), the SRAM region
+(0A000000h-0AFFFFFFh) FFh; the CPU that EXMEMCNT.7 does not select reads zeros. It used to read
+zeros for both.
+
 ### Touch screen calibration
 
 The synthesized firmware stores the calibration points as `adc = scr * 16`. GBATEK's conversion
@@ -179,6 +205,22 @@ the next-statement arrow and the evidence icons are invisible until M7, although
 they are works; every in-game JFA shot is `pending = "M7: 3D BG0"`. Not done by script: presenting
 evidence (the items cannot be seen to choose one) and a full Episode 1 clear: both are on the
 M7 re-check and on the hand-play list before v0.1.0.
+
+### Saves (M5)
+
+Each brief title's save chip is written by the game, the console is switched off, and a fresh
+boot gets the chip's contents back the way the frontend restores a `.sav` (`reboot_at` in
+tests/compat.toml; frame numbers keep counting across the reboot).
+
+| Title | Chip as Pear sees it | Evidence |
+|---|---|---|
+| Pokémon Diamond | 3-byte address (FLASH class, a 1M image) | `diamond-save` (`tests/inputs/diamond-save.toml`): the new-game intro, the trainer named "A", SAVE from the start menu in Twinleaf Town ("Saving a lot of data..."); reboot at frame 14036; the main menu shows CONTINUE, PLAYER A, BADGES 0 (frame 15290, all 2D); Continue, the start menu again (15832). The overworld behind the menus is 3D, so the two in-game shots are pending M7 |
+| New Super Mario Bros. | 2-byte address (a 64K image) | `nsmb-save` (`tests/inputs/nsmb-save.toml`): Minigames, 1 Player, Whack-a-Monty; its high-score table is all zeros (frame 1016); taps sweep the 20 holes until the round ends with 55 points, which enter the table (3500); Quit; reboot at 4200; the same table reads 55 (5216). All 2D |
+| Justice for All | 2-byte address; read at boot (status, then 03h 0000h) | **open.** No write anywhere in the scripted 44690 frames: START and SELECT open no save menu in court or in the office, so the first save comes at the end of Episode 1. Its answers, next-statement arrow and evidence icons are drawn on 3D BG0, so the rest of the trial can only be played blind before M7 |
+
+Sizes: the address width settles the image at 0.5K, 64K or 1M, so Diamond's 512K FLASH is saved
+as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K, 256K, 512K,
+1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected.
 
 ### 3D layer use (before M7)
 

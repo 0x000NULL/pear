@@ -25,6 +25,7 @@ pub mod system;
 pub mod timers;
 pub mod video;
 pub mod vram;
+pub mod wifi;
 
 pub use cart::{Cart, CartError, Header, SecureArea};
 pub use nds::{Nds, SCREEN_H, SCREEN_W};

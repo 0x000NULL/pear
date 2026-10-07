@@ -25,7 +25,7 @@ sha1 = "d7ac135e1144729839881dae29a1184c88ed6b2c"
 input = "start-a-touch.toml"
 frames = 1450
 shot = [
-    { frame = 600, name = "title", top = "4637fdba0fac219d", bottom = "0e66f3e25f66a5a7" },
+    { frame = 601, name = "title", top = "4637fdba0fac219d", bottom = "0e66f3e25f66a5a7" },
     # The battle map is Engine A BG0 in 3D mode on the bottom screen: black until M7.
     { frame = 1450, name = "free-battle-map", top = "5122fbeb16885ed4", bottom = "18e48b68e1066b2b", pending = "M7: 3D BG0" },
 ]
@@ -37,7 +37,7 @@ sha1 = "5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9"
 input = "start-a-touch.toml"
 frames = 1450
 shot = [
-    { frame = 600, name = "intro", top = "890dd2b2c4514a02", bottom = "52c007082e8b929f" },
+    { frame = 601, name = "intro", top = "890dd2b2c4514a02", bottom = "52c007082e8b929f" },
     { frame = 1450, name = "campaign-story", top = "fbb083f5f46e43db", bottom = "e552f4c3e48b1449" },
 ]
 
@@ -45,10 +45,10 @@ shot = [
 name = "ecclesia"
 file = "Akumajou Dracula - Ubawareta Kokuin (Japan).nds"
 sha1 = "33af5d6dc9fc2bb1c890d63d2e11cb959055748b"
-frames = 1800
+frames = 1801
 shot = [
     { frame = 900, name = "intro", top = "57060385e62c4d75", bottom = "7e74d085c47ebeb2" },
-    { frame = 1800, name = "intro-cutscene", top = "57060385e62c4d75", bottom = "81e19e7fed26fc85" },
+    { frame = 1801, name = "intro-cutscene", top = "57060385e62c4d75", bottom = "81e19e7fed26fc85" },
 ]
 
 # The planned titles (2026-10-07). Justice for All stands in for the first Phoenix
@@ -118,4 +118,34 @@ shot = [
     { frame = 43000, name = "cross-examination", top = "f6c5b71fc7335e15", bottom = "42edcfc7c60d1991", pending = "M7: 3D BG0" },
     { frame = 44290, name = "court-record", top = "96cf9e4bfcd440bf", bottom = "99fba13b0fcdcf77", pending = "M7: 3D BG0" },
     { frame = 44690, name = "after-back", top = "c41b574b94ecff73", bottom = "848f225bfedc680c", pending = "M7: 3D BG0" },
+]
+
+[[title]]
+name = "diamond-save"
+file = "Pokemon - Diamond Version (USA) (Rev 5).nds"
+sha1 = "a46233d8b79a69ea87aa295a0efad5237d02841e"
+input = "diamond-save.toml"
+frames = 15832
+reboot_at = 14036
+shot = [
+    # Saved in Twinleaf Town; the overworld behind the menus is 3D (black until M7).
+    { frame = 11000, name = "save-prompt", top = "a63c6e04cdb3939b", bottom = "0898eebb4aabd22f", pending = "M7: 3D BG0" },
+    # After the reboot: the main menu reads the save back (CONTINUE, PLAYER A, 0 badges).
+    { frame = 15290, name = "main-menu-continue", top = "5220ec8a64a28ad9", bottom = "3389eb3e22178950" },
+    { frame = 15832, name = "start-menu-reloaded", top = "0ad6aae959491fdb", bottom = "0898eebb4aabd22f", pending = "M7: 3D BG0" },
+]
+
+[[title]]
+name = "nsmb-save"
+file = "New Super Mario Bros. (USA, Australia).nds"
+sha1 = "a22713711b5cd58dfbafc9688dadea66c59888ce"
+input = "nsmb-save.toml"
+frames = 5216
+reboot_at = 4200
+shot = [
+    { frame = 1016, name = "empty-table", top = "540ee12f925d96ca", bottom = "a884a38a6db2d384" },
+    # The round over: 55 enters the table (the new entry blinks).
+    { frame = 3500, name = "high-score", top = "362eb0f263aa2f92", bottom = "2e9e3c72634e048a" },
+    # After the reboot: the table reads 55 back.
+    { frame = 5216, name = "table-after-reboot", top = "540ee12f925d96ca", bottom = "2858fc9e1e06ac2c" },
 ]

@@ -5,6 +5,12 @@
 //! prints their hashes; pin them by hand after review. A shot with `pending` pins a frame known
 //! to be incomplete (e.g. "M7: 3D BG0"): it must still match, and a mismatch names the milestone
 //! whose exit has to re-review that PNG and re-pin it.
+//!
+//! `reboot_at = N` powers the console off after frame N and boots it again with the save chip's
+//! contents, as the frontend does with a `.sav`: the save-persistence checkpoints (M5). Frame
+//! numbers, and the input script's, keep counting across the reboot.
+//!
+//! `PEAR_COMPAT_ONLY=name` runs that title alone.
 
 use pear_test::{InputScript, Screen};
 use std::path::Path;
@@ -21,6 +27,7 @@ struct Title {
     sha1: String,
     input: Option<String>,
     frames: u32,
+    reboot_at: Option<u32>,
     shot: Vec<Shot>,
 }
 
@@ -47,7 +54,8 @@ fn compat_titles() {
         std::fs::create_dir_all(&out).unwrap();
     }
     let mut failures = Vec::new();
-    for t in &compat.title {
+    let only = std::env::var("PEAR_COMPAT_ONLY").ok();
+    for t in compat.title.iter().filter(|t| only.as_ref().is_none_or(|o| *o == t.name)) {
         let path = dir.join(&t.file);
         if !path.exists() {
             eprintln!("{}: not in PEAR_ROMS, skipping", t.name);
@@ -61,7 +69,7 @@ fn compat_titles() {
             None => InputScript::default(),
         };
         let mut nds = pear_test::open(&path).unwrap_or_else(|e| panic!("{e:#}"));
-        pear_test::run_with_input(&mut nds, &script, t.frames, |f, n| {
+        let mut check = |f: u32, n: &mut pear_core::Nds| {
             for s in t.shot.iter().filter(|s| s.frame == f) {
                 for (screen, want, tag) in [(Screen::Top, &s.top, "top"), (Screen::Bottom, &s.bottom, "bottom")] {
                     let got = format!("{:016x}", pear_test::screen_hash(n, screen));
@@ -78,8 +86,17 @@ fn compat_titles() {
                     }
                 }
             }
-        })
-        .unwrap();
+        };
+        let reboot = t.reboot_at.unwrap_or(t.frames).min(t.frames);
+        pear_test::run_with_input(&mut nds, &script, reboot, &mut check).unwrap();
+        if reboot < t.frames {
+            let b = &nds.sys.cartbus.backup;
+            assert!(b.size() > 0, "{}: no save chip to keep at the reboot (frame {reboot})", t.name);
+            let chip = b.data.clone();
+            nds = pear_test::open(&path).unwrap_or_else(|e| panic!("{e:#}"));
+            assert!(nds.sys.cartbus.backup.fix(&chip), "{}: a {}-byte chip", t.name, chip.len());
+            pear_test::run_with_input_from(&mut nds, &script, reboot, t.frames, &mut check).unwrap();
+        }
     }
     assert!(failures.is_empty(), "compat mismatches:\n  {}", failures.join("\n  "));
 }

@@ -1,0 +1,167 @@
+# New Super Mario Bros.: a minigame high score saved and read back (M5). Minigames, 1 Player,
+# Whack-a-Monty: taps sweep the 5x4 holes in turn until the round ends and the score is saved
+# to the high-score table; the compat entry then reboots with the chip and opens the table again.
+[[step]]
+at = 400
+touch = [150, 132]
+frames = 4
+[[step]]
+at = 554
+touch = [180, 150]
+frames = 4
+[[step]]
+at = 708
+touch = [180, 150]
+frames = 4
+[[step]]
+at = 862
+touch = [111, 127]
+frames = 4
+[[step]]
+at = 1016
+touch = [23, 162]
+frames = 4
+[[step]]
+at = 1240
+touch = [42, 40]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1244
+touch = [85, 40]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1248
+touch = [127, 40]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1252
+touch = [170, 40]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1256
+touch = [212, 40]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1260
+touch = [42, 78]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1264
+touch = [85, 78]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1268
+touch = [127, 78]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1272
+touch = [170, 78]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1276
+touch = [212, 78]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1280
+touch = [42, 118]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1284
+touch = [85, 118]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1288
+touch = [127, 118]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1292
+touch = [170, 118]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1296
+touch = [212, 118]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1300
+touch = [42, 158]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1304
+touch = [85, 158]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1308
+touch = [127, 158]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1312
+touch = [170, 158]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 1316
+touch = [212, 158]
+frames = 2
+every = 80
+until = 3200
+[[step]]
+at = 3700
+touch = [226, 160]
+frames = 4
+[[step]]
+at = 3800
+touch = [130, 156]
+frames = 4
+[[step]]
+at = 4600
+touch = [150, 132]
+frames = 4
+[[step]]
+at = 4754
+touch = [180, 150]
+frames = 4
+[[step]]
+at = 4908
+touch = [180, 150]
+frames = 4
+[[step]]
+at = 5062
+touch = [111, 127]
+frames = 4

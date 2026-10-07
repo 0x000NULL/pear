@@ -24,6 +24,7 @@ use crate::spi::Spi;
 use crate::timers::Timers;
 use crate::video::Video;
 use crate::vram::{Region, Vram};
+use crate::wifi::Wifi;
 use pear_arm::{Access, Bus, Regs};
 
 /// Where an address lands.
@@ -39,6 +40,10 @@ enum Loc {
     Vram(Region, usize),
     Io,
     Bios(usize),
+    /// The empty GBA slot (08000000h-0AFFFFFFh), as the CPU that EXMEMCNT.7 selects sees it.
+    GbaSlot,
+    /// The ARM7's wifi hardware (04800000h-0480FFFFh).
+    Wifi,
     Open,
 }
 
@@ -66,6 +71,8 @@ const CART_DATA: u32 = 0x0410_0010;
 const GXSTAT_IDLE_HI: u16 = 0x0600;
 /// IF bit of the geometry command FIFO.
 pub const IRQ_GXFIFO: u32 = 1 << 21;
+/// The ARM7's wifi interrupt (IE/IF bit 24).
+pub const IRQ_WIFI: u32 = 1 << 24;
 
 #[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct System {
@@ -88,6 +95,7 @@ pub struct System {
     pub spi: Spi,
     pub rtc: Rtc,
     pub sound: Sound,
+    pub wifi: Wifi,
     /// 2D engine state outside the registers, capture, main memory display FIFO.
     pub video: Video,
     /// Gamecard bus state (ROMCTRL, command, data port, AUXSPI and the backup chip).
@@ -128,6 +136,7 @@ impl System {
             spi: Spi::default(),
             rtc: Rtc::default(),
             sound: Sound::default(),
+            wifi: Wifi::default(),
             video: Video::default(),
             cartbus: CartBus::default(),
             cur_pc: [0; 2],
@@ -228,6 +237,7 @@ impl System {
             }
             0x07 => Loc::Oam(addr as usize & (mem::OAM_SIZE - 1)),
             0xFF if addr >= 0xFFFF_0000 => Loc::Bios(addr as usize & 0x7FFF),
+            0x08..=0x0A if self.gba_owner() == Who::Arm9 => Loc::GbaSlot,
             _ => Loc::Open,
         }
     }
@@ -242,10 +252,12 @@ impl System {
             },
             0x03 => Loc::Wram7(addr as usize & (mem::ARM7_WRAM_SIZE - 1)),
             0x04 if addr < 0x0480_0000 => Loc::Io,
+            0x04 if addr < 0x0481_0000 => Loc::Wifi,
             0x06 => {
                 let off = addr as usize & 0x3_FFFF;
                 if self.vram.mapped(Region::Arm7, off) { Loc::Vram(Region::Arm7, off) } else { Loc::Open }
             }
+            0x08..=0x0A if self.gba_owner() == Who::Arm7 => Loc::GbaSlot,
             _ => Loc::Open,
         }
     }
@@ -323,6 +335,15 @@ impl System {
                 2 => self.vram.read16(r, o) as u32,
                 _ => self.vram.read8(r, o) as u32,
             },
+            Loc::GbaSlot => self.gba_slot_read(who, addr, size),
+            Loc::Wifi => {
+                let now = self.cycles7;
+                match size {
+                    4 => self.wifi.read16(addr, now) as u32 | (self.wifi.read16(addr + 2, now) as u32) << 16,
+                    2 => self.wifi.read16(addr, now) as u32,
+                    _ => (self.wifi.read16(addr & !1, now) >> ((addr & 1) * 8)) as u32 & 0xFF,
+                }
+            }
             Loc::Bios(o) => {
                 let img = if who == Who::Arm9 { &self.bios9 } else { &self.bios7 };
                 let o = o & !(size as usize - 1);
@@ -376,6 +397,21 @@ impl System {
                 _ if r == Region::Arm7 => self.vram.write8(r, o, v as u8),
                 _ => {}
             },
+            // 8-bit writes to wifi are ignored.
+            Loc::Wifi => {
+                let now = self.cycles7;
+                match size {
+                    4 => {
+                        self.wifi.write16(addr, v as u16, now);
+                        self.wifi.write16(addr + 2, (v >> 16) as u16, now);
+                    }
+                    2 => self.wifi.write16(addr, v as u16, now),
+                    _ => {}
+                }
+                if self.wifi.irq() {
+                    self.raise(Who::Arm7, IRQ_WIFI);
+                }
+            }
             // 8-bit writes to palette and OAM are ignored.
             Loc::Palette(_) | Loc::Oam(_) if size == 1 => {}
             _ => {
@@ -753,6 +789,36 @@ impl System {
                     }
                 }
             }
+        }
+    }
+
+    /// The CPU that owns the GBA slot (EXMEMCNT.7: 0 = ARM9, 1 = ARM7); for the other one the
+    /// whole slot reads zero.
+    pub fn gba_owner(&self) -> Who {
+        if self.io9.store16(0x204) & 0x0080 != 0 { Who::Arm7 } else { Who::Arm9 }
+    }
+
+    /// No cartridge in the GBA slot (GBATEK, DS Memory Control): the SRAM region is FFh-filled
+    /// (High-Z); the ROM region holds increasing halfwords Addr/2, ORed with FE08h at the
+    /// 10-cycle first access time and FFFFh (High-Z) at 18 cycles. The access time is the
+    /// reading CPU's own EXMEMCNT bits 2-3.
+    fn gba_slot_read(&self, who: Who, addr: u32, size: u32) -> u32 {
+        if addr >= 0x0A00_0000 {
+            return if size == 4 { 0xFFFF_FFFF } else if size == 2 { 0xFFFF } else { 0xFF };
+        }
+        let cnt = if who == Who::Arm9 { self.io9.store16(0x204) } else { self.io7.store16(0x204) };
+        let half = |a: u32| -> u32 {
+            let v = (a >> 1) & 0xFFFF;
+            match (cnt >> 2) & 3 {
+                0 => v | 0xFE08,
+                3 => 0xFFFF,
+                _ => v,
+            }
+        };
+        match size {
+            4 => half(addr & !3) | half((addr & !3) + 2) << 16,
+            2 => half(addr & !1),
+            _ => (half(addr & !1) >> ((addr & 1) * 8)) & 0xFF,
         }
     }
 

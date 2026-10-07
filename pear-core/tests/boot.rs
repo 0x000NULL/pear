@@ -280,3 +280,27 @@ fn gxstat_reads_an_idle_engine_and_the_gxfifo_irq_is_level_triggered() {
     nds.sys.write(Who::Arm9, 0x0400_0214, 1 << 21, 4);
     assert_eq!(nds.sys.io9.if_ & (1 << 21), 0, "condition off: the acknowledge sticks");
 }
+
+/// GBATEK "DS Memory Control - Cartridges and Main RAM": with no GBA cartridge the slot's ROM
+/// region reads Addr/2 (ORed with FE08h at 10 cycles, FFFFh at 18), its SRAM region FFh; the CPU
+/// EXMEMCNT.7 deselects reads zeros. Wifi lives at ARM7 4800000h-480FFFFh, zeros above it.
+#[test]
+fn an_empty_gba_slot_reads_open_bus_for_its_owner_only() {
+    let mut nds = Nds::new(RomSpec::hello().build()).unwrap();
+    nds.sys.write(Who::Arm9, 0x0400_0204, 0x0008, 2); // ARM9 owns the slot, ROM 1st access 8 clks
+    assert_eq!(r32(&mut nds, Who::Arm9, 0x0812_3454), 0x1A2B_1A2A, "halfwords (addr / 2) & FFFFh");
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0800_0002, 2), 1);
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0800_0003, 1), 0);
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0A00_1234, 1), 0xFF);
+    nds.sys.write(Who::Arm9, 0x0400_0204, 0x0000, 2); // 10 clks
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0800_0002, 2), 0xFE09);
+    nds.sys.write(Who::Arm9, 0x0400_0204, 0x000C, 2); // 18 clks
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0800_0002, 2), 0xFFFF);
+    assert_eq!(nds.sys.read(Who::Arm7, 0x0800_0002, 2), 0, "the ARM7 is deselected");
+    nds.sys.write(Who::Arm9, 0x0400_0204, 0x0080, 2); // the slot to the ARM7
+    assert_eq!(nds.sys.read(Who::Arm9, 0x0A00_0000, 1), 0);
+    assert_eq!(nds.sys.read(Who::Arm7, 0x0A00_0000, 1), 0xFF);
+
+    assert_eq!(nds.sys.read(Who::Arm7, 0x0480_8000, 2), 0x1440, "W_ID");
+    assert_eq!(nds.sys.read(Who::Arm7, 0x0481_0000, 2), 0);
+}

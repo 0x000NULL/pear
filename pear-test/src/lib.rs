@@ -213,8 +213,19 @@ pub fn button_bit(name: &str) -> Option<u16> {
 
 /// Runs `frames` frames with an input script, calling `each(frame_number, nds)` after each one
 /// (frame numbers start at 1).
-pub fn run_with_input(nds: &mut Nds, script: &InputScript, frames: u32, mut each: impl FnMut(u32, &mut Nds)) -> anyhow::Result<()> {
-    for f in 0..frames {
+pub fn run_with_input(nds: &mut Nds, script: &InputScript, frames: u32, each: impl FnMut(u32, &mut Nds)) -> anyhow::Result<()> {
+    run_with_input_from(nds, script, 0, frames, each)
+}
+
+/// [`run_with_input`] for frames `start..end` of the script (after a power cycle, say).
+pub fn run_with_input_from(
+    nds: &mut Nds,
+    script: &InputScript,
+    start: u32,
+    end: u32,
+    mut each: impl FnMut(u32, &mut Nds),
+) -> anyhow::Result<()> {
+    for f in start..end {
         nds.set_buttons(script.buttons(f)?);
         nds.set_touch(script.touch(f));
         nds.run_frame();

@@ -1,0 +1,900 @@
+# Pokemon Diamond: save and reload (M5). The new-game intro as diamond.toml, the trainer named
+# "A" (the keyboard's first letter), saved from the start menu in Twinleaf Town; the compat
+# entry powers off at frame 14036 and boots again with the chip, then: title, main menu
+# (CONTINUE, PLAYER A), continue, and the start menu again.
+[[step]]
+at = 600
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 720
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 840
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 960
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1080
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1200
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1320
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1440
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1560
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1680
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1800
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1920
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2040
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2160
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2280
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2400
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 2434
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 2468
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2562
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2596
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2630
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2664
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2698
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2732
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2766
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2800
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2834
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2868
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2902
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2936
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3090
+touch = [128, 106]
+frames = 4
+[[step]]
+at = 3324
+touch = [128, 106]
+frames = 10
+[[step]]
+at = 3564
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3598
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3632
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3666
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3700
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3734
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3768
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3802
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3836
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3870
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3904
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3938
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3972
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4006
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4040
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4074
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4138
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4172
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4206
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4240
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4274
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4308
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4342
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4376
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4410
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4444
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4478
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4512
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4546
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4580
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4614
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4648
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4682
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4716
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4750
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4784
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4818
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4852
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4886
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4920
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4954
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4988
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5022
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5056
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5090
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5124
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5158
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5192
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5226
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5260
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5294
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5328
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5362
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5396
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5430
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5464
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5528
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 5562
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5656
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5690
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5724
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5758
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5792
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5826
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5860
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5894
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5928
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5962
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5996
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6030
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6064
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6098
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6132
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6166
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6200
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6234
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6268
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6302
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6366
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6490
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6524
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 6558
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6652
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6686
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6720
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6754
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6788
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6822
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6856
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6890
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6924
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6958
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 6992
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7026
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7060
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7094
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7128
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7162
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7196
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7230
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7264
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7298
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7332
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7366
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7400
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7434
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7468
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7502
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7536
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7570
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7604
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7638
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7672
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7706
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7740
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7774
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7808
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7842
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7876
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7910
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7944
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 7978
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8042
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8076
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8110
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8144
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8178
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8212
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8246
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8280
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8314
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8348
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8382
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8416
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8450
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8484
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8518
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8552
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8586
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8620
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8654
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8688
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8722
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8756
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8790
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8824
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8858
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8892
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8926
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8960
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 8994
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9028
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9362
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9396
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9430
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9464
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9498
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9532
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9566
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9600
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9634
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9668
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9702
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9736
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9770
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9804
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9838
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9872
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9906
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9940
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 9974
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10008
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10042
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10076
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10110
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10144
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10178
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10212
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10246
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10280
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10314
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10348
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10682
+buttons = ["X"]
+frames = 4
+[[step]]
+at = 10776
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 10810
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 10844
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 10968
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 11602
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 14736
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 14970
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 15304
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 15738
+buttons = ["X"]
+frames = 4
