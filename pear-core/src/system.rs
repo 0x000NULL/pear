@@ -19,6 +19,7 @@ use crate::ipc::IpcFifo;
 use crate::math::MathUnit;
 use crate::mem::{self, Memory};
 use crate::rtc::Rtc;
+use crate::sound::Sound;
 use crate::spi::Spi;
 use crate::timers::Timers;
 use crate::video::Video;
@@ -76,6 +77,7 @@ pub struct System {
     /// ARM7 SPI bus: power management, firmware FLASH, touch screen.
     pub spi: Spi,
     pub rtc: Rtc,
+    pub sound: Sound,
     /// 2D engine state outside the registers, capture, main memory display FIFO.
     pub video: Video,
     /// Gamecard bus state (ROMCTRL, command, data port, AUXSPI and the backup chip).
@@ -115,6 +117,7 @@ impl System {
             hle: Default::default(),
             spi: Spi::default(),
             rtc: Rtc::default(),
+            sound: Sound::default(),
             video: Video::default(),
             cartbus: CartBus::default(),
             cur_pc: [0; 2],
@@ -457,6 +460,15 @@ impl System {
                 let io = self.io(who);
                 io.postflg as u16 | (io.store16(0x300) & 0xFF00)
             }
+            // SOUNDxCNT: Start/Busy clears when a one-shot sound has played to its end.
+            (0x402..=0x4F2, Who::Arm7) if off & 0xF == 2 => {
+                let n = ((off - 0x400) >> 4) as usize;
+                if self.sound.finished(n, self.now(who)) {
+                    self.sound.stop(n);
+                    self.io7.set_store16(off, 0, 0x8000);
+                }
+                self.io7.store16(off)
+            }
             _ => self.io(who).store16(off),
         }
     }
@@ -642,6 +654,22 @@ impl System {
                     }
                 }
                 self.io(who).set_store16(off, v, mask & 0xFF00);
+            }
+            (0x402..=0x4F2, Who::Arm7) if off & 0xF == 2 => {
+                let n = ((off - 0x400) >> 4) as usize;
+                let was = self.io7.store16(off) & 0x8000;
+                self.io7.set_store16(off, v, mask);
+                let now_on = self.io7.store16(off) & 0x8000;
+                if now_on == 0 {
+                    self.sound.stop(n);
+                } else if was == 0 {
+                    let base = 0x400 + n as u32 * 0x10;
+                    let r = |o: u32| self.io7.store16(base + o);
+                    let cnt = r(0) as u32 | (r(2) as u32) << 16;
+                    let len = r(0xC) as u32 | (r(0xE) as u32) << 16;
+                    let now = self.now(who);
+                    self.sound.start(n, cnt, r(8), r(0xA), len, now);
+                }
             }
             _ => self.io(who).set_store16(off, v, mask),
         }

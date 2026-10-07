@@ -17,6 +17,7 @@ pub mod math;
 pub mod mem;
 pub mod nds;
 pub mod rtc;
+pub mod sound;
 pub mod spi;
 pub mod system;
 pub mod timers;

@@ -1,0 +1,10 @@
+# Ace Attorney Investigations: START on the title screen, then touch "New Game" on the bottom
+# screen; the game plays a one-shot sound and waits for its busy bit before the episode select.
+[[step]]
+at = 600
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 660
+touch = [130, 76]
+frames = 4

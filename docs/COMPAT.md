@@ -46,6 +46,15 @@ Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M
 | Pear `sysio` (tests/roms/sysio) | PASS | libnds's ARM7 core reads the firmware user settings over SPI (birthday 10/6, name "Pear"); `readFirmware(8)` = "MACP"; time() = the RTC (2026-01-01 00:00:00 + emulated time); touchRead sees a touch at pixel (100, 50) as (101, 51), see below. Result block `PEARSIO1` + golden of both screens |
 | pear-core unit tests (22) | PASS | VRAM banking (MST/OFS, overlap OR, ARM7 WRAM + VRAMSTAT), timers (prescaler, cascade, stop), maths unit (DIV0, -MAX/-1), IPC FIFO (errors, IRQ edges), decompressors (LZ77 8/16-bit, RL, Huffman), BIOS tables, CP15 |
 
+### Sound channel status (before M6)
+
+No audio yet, but SOUNDxCNT.31 (Start/Busy) clears when a one-shot channel has played to its end
+(`pear-core/src/sound.rs`), from GBATEK "DS Sound Channels 0..15": PNT+LEN words of 4 PCM8, 2
+PCM16 or 8*(N-1) ADPCM samples, each lasting (10000h - SOUNDxTMR) ticks at 33513982 Hz / 2.
+Loop, manual and PSG/noise channels, and PNT+LEN below 4 words, stay busy, as GBATEK says.
+Without it Ace Attorney Investigations hangs after "New Game": its sound driver waits for the
+selection sound's busy bit before the episode select.
+
 ### Touch screen calibration
 
 The synthesized firmware stores the calibration points as `adc = scr * 16`. GBATEK's conversion
@@ -132,7 +141,7 @@ contact sheet (at a74c643).
 
 | Title | Code | sha1 | Result (M3, cart bus) |
 |---|---|---|---|
-| Ace Attorney Investigations: Miles Edgeworth (USA) | C32E | 740105dd2f9719d88b73053bc1638681e6ae9042 | title screen (top) and "New Game" menu (bottom) by frame 600 |
-| Advance Wars: Days of Ruin (USA) (En,Fr,Es) | YW2E | d7ac135e1144729839881dae29a1184c88ed6b2c | logo (top) and "TOUCH TO START" (bottom) by frame 600 |
-| Advance Wars: Dual Strike (USA, Australia) | AWRE | 5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9 | intro story panels with SKIP button by frame 600 |
-| Akumajou Dracula: Ubawareta Kokuin (Japan) (Order of Ecclesia) | YR9J | 33af5d6dc9fc2bb1c890d63d2e11cb959055748b | intro cutscene by frame 900. Earlier "data load failed": its save-header write sends data from the command's own function, which fooled the address-width detection (fixed: writes use the width reads showed) |
+| Ace Attorney Investigations: Miles Edgeworth (USA) | C32E | 740105dd2f9719d88b73053bc1638681e6ae9042 | title screen (top) and "New Game" menu (bottom) by frame 600; with `tests/inputs/edgeworth.toml` the Episode 1 select by frame 1500 (needed the SOUNDxCNT busy bit, see System) |
+| Advance Wars: Days of Ruin (USA) (En,Fr,Es) | YW2E | d7ac135e1144729839881dae29a1184c88ed6b2c | logo (top) and "TOUCH TO START" (bottom) by frame 600; with `tests/inputs/start-a-touch.toml` through mode select, map list, CO select and rules into a Free Battle by frame 1450. The battle map itself is Engine A BG0 in 3D mode (DISPCNT.3) on the bottom screen: black until M7, only the 2D HUD shows |
+| Advance Wars: Dual Strike (USA, Australia) | AWRE | 5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9 | intro story panels with SKIP button by frame 600; with `tests/inputs/start-a-touch.toml` title, mode select and the campaign's story scenes by frame 1450 |
+| Akumajou Dracula: Ubawareta Kokuin (Japan) (Order of Ecclesia) | YR9J | 33af5d6dc9fc2bb1c890d63d2e11cb959055748b | intro cutscene by frame 900, still playing at frame 1800 (character art on the bottom screen); with START pressed at 600 it reaches a static screen that is not yet understood (no input script yet). Earlier "data load failed": its save-header write sends data from the command's own function, which fooled the address-width detection (fixed: writes use the width reads showed) |
