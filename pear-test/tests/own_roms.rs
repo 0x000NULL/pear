@@ -72,3 +72,20 @@ fn cart_rom_passes() {
     assert_eq!(r[2], 0, "cart.nds: failed test ids {:?}", &r[3..3 + r[2].min(8) as usize]);
     assert_eq!(r[1], 8);
 }
+
+#[test]
+fn capture_rom_passes() {
+    let Some(dir) = pear_test::tests_dir() else {
+        eprintln!("PEAR_TESTS_DIR unset: skipping");
+        return;
+    };
+    let mut nds = pear_test::open(&dir.join("built/capture.nds")).unwrap_or_else(|e| panic!("{e:#}"));
+    for _ in 0..40 {
+        nds.run_frame();
+    }
+    // done, passed, failed, failed_ids[8]
+    let r = result_block(&nds, b"PEARCAP1", 11).expect("no PEARCAP1 result block in main RAM");
+    assert_eq!(r[0], 1, "capture.nds did not finish: {r:x?}");
+    assert_eq!(r[2], 0, "capture.nds: failed test ids {:?}", &r[3..3 + r[2].min(8) as usize]);
+    assert_eq!(r[1], 5);
+}

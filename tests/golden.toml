@@ -149,3 +149,13 @@ shot = [
     { frame = 276, name = "master-down", top = "ceb75e773ce9eca8" },
     { frame = 316, name = "engine-b", top = "ceb75e773ce9eca8", bottom = "3e1d0e5ea3da2f3f" },
 ]
+
+# capture: Engine A display capture, self-checking (5 checks read back from VRAM); the top screen
+# shows the final capture in VRAM display mode, the bottom screen the results.
+[[rom]]
+name = "capture"
+path = "built/capture.nds"
+frames = 40
+shot = [
+    { frame = 40, name = "pass", top = "6aad5f67c92efcaa", bottom = "9326f73867c64a22" },
+]

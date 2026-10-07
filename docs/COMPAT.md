@@ -38,6 +38,7 @@ Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M
 | rockwrestler MEMORY: WRAM CNT, VRAM CNT | PASS | "OK" (both also need IPCSYNC and the FIFO between the CPUs) |
 | Pear `bg2d` (tests/roms/bg2d) | PASS | 5 reviewed pages: text BGs, affine, extended + ext palettes, direct bitmap, large bitmap |
 | Pear `obj2d` (tests/roms/obj2d) | PASS | 6 reviewed pages: shapes/sizes/flips, 2D mapping + ext palettes, affine, priorities, bitmap OBJs + OBJ window, 2D bitmap + mosaic + DS wrap |
+| Pear `capture` (tests/roms/capture) | PASS | 5/5 read-back checks: source A 256x192, 128x128 @8000h, source B (VRAM D), A+B blend 8/8 per GBATEK's capture formula, DISPCAPCNT.31 clears. Result block `PEARCAP1` + golden |
 | Pear `fx2d` (tests/roms/fx2d) | PASS | 8 reviewed pages: windows, alpha + semi-transparent OBJs, brightness up/down, BG mosaic, master brightness up/down, Engine B scene; 12 pixel values match GBATEK's formulas exactly |
 | Pear `cart` (tests/roms/cart) | PASS | 8/8: B8 chip ID = boot ID, 200h B7 read, 4K wrap, <8000h redirect, mirroring, card DMA, IF.19, AUXSPI RDSR answers. Result block `PEARCRT1` + golden |
 | Pear `swi` (tests/roms/swi) | PASS | 21/21 ARM9 BIOS checks, result block `PEARSWI1` read by `pear-test/tests/own_roms.rs`; golden of the PASS screen |
