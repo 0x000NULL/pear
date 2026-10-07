@@ -20,6 +20,35 @@ fn six(c: u32) -> u32 {
 }
 use crate::io::Io;
 
+/// The rendering registers the engine reads, captured when a frame is rendered (line 214), so
+/// the picture can be drawn away from the live register file.
+#[derive(Clone, Copy)]
+pub struct Regs3d {
+    /// DISP3DCNT (4000060h).
+    pub dispcnt: u32,
+    /// ALPHA_TEST_REF (4000340h).
+    pub alpha_ref: u16,
+    /// CLEAR_COLOR (4000350h), CLEAR_DEPTH (4000354h), CLRIMAGE_OFFSET (4000356h).
+    pub clear_color: u32,
+    pub clear_depth: u16,
+    pub clear_ofs: u16,
+    /// TOON_TABLE (4000380h-40003BFh).
+    pub toon: [u16; 32],
+}
+
+impl Regs3d {
+    pub fn from_io(io: &Io) -> Regs3d {
+        Regs3d {
+            dispcnt: io.store16(0x60) as u32,
+            alpha_ref: io.store16(0x340),
+            clear_color: io.store16(0x350) as u32 | (io.store16(0x352) as u32) << 16,
+            clear_depth: io.store16(0x354),
+            clear_ofs: io.store16(0x356),
+            toon: std::array::from_fn(|i| io.store16(0x380 + 2 * i as u32)),
+        }
+    }
+}
+
 pub const W: usize = 256;
 pub const H: usize = 192;
 
@@ -72,6 +101,45 @@ fn floor_i32(x: f64) -> i32 {
     {
         x.floor() as i32
     }
+}
+
+/// Row `y` of a convex polygon: the left and right edge crossings at the row's centre (x, and
+/// the crossed edge with its parameter) and the pixel range [x0, x1) whose centres lie in
+/// [left, right), clipped to the screen; None when the row is not crossed.
+#[allow(clippy::type_complexity)]
+fn span(v: &[Vertex], y: i32) -> Option<(f64, f64, i32, i32, (usize, f64), (usize, f64))> {
+    let yc = y as f64 + 0.5;
+    let mut left: Option<(f64, (usize, f64))> = None;
+    let mut right: Option<(f64, (usize, f64))> = None;
+    for i in 0..v.len() {
+        let (a, b) = (&v[i], &v[(i + 1) % v.len()]);
+        let (ya, yb) = (a.y as f64, b.y as f64);
+        if (yc < ya.min(yb)) || (yc >= ya.max(yb)) || ya == yb {
+            continue;
+        }
+        let t = (yc - ya) / (yb - ya);
+        let x = a.x as f64 + (b.x as f64 - a.x as f64) * t;
+        if left.as_ref().is_none_or(|l| x < l.0) {
+            left = Some((x, (i, t)));
+        }
+        if right.as_ref().is_none_or(|r| x > r.0) {
+            right = Some((x, (i, t)));
+        }
+    }
+    let (Some((xl, il)), Some((xr, ir))) = (left, right) else { return None };
+    if xr <= xl {
+        return None;
+    }
+    let x0 = ((xl - 0.5).ceil() as i32).max(0);
+    let x1 = ((xr - 0.5).ceil() as i32).min(W as i32);
+    Some((xl, xr, x0, x1, il, ir))
+}
+
+/// Whether the fill covers a pixel centre in rows [ya, yb).
+fn covers_any(v: &[Vertex], ya: usize, yb: usize) -> bool {
+    let ymin = v.iter().map(|v| v.y).min().unwrap().max(ya as i32);
+    let ymax = v.iter().map(|v| v.y).max().unwrap().min(yb as i32);
+    (ymin..ymax).any(|y| span(v, y).is_some_and(|(_, _, x0, x1, _, _)| x1 > x0))
 }
 
 /// A polygon's attributes and texture parameters, decoded once for all its pixels.
@@ -132,7 +200,10 @@ pub struct Renderer<'a> {
     /// Snapshots of the texture image (512K) and texture palette (96K) regions (Vram::snapshot).
     tex: &'a [u8],
     tpal: &'a [u8],
-    io: &'a Io,
+    regs: &'a Regs3d,
+    /// The rows this renderer draws, [y0, y1); `color`, `depth` and `attr` hold just those rows.
+    y0: usize,
+    y1: usize,
     pub color: &'a mut [u32],
     depth: &'a mut [u32],
     /// Bits 0-5 the opaque polygon ID, 6 translucent written, 8-13 its polygon ID, 15 stencil.
@@ -186,43 +257,43 @@ impl Interp {
 }
 
 impl<'a> Renderer<'a> {
-    /// `depth` and `attr` are W * H buffers the rear plane overwrites (`clear`).
-    pub fn new(tex: &'a [u8], tpal: &'a [u8], io: &'a Io, color: &'a mut [u32], depth: &'a mut [u32], attr: &'a mut [u32], wbuffer: bool) -> Self {
+    /// A renderer for rows `y0..y0 + color.len() / W`: `color`, `depth` and `attr` are those rows
+    /// (the rear plane overwrites them, `clear`). Bands render independently and give the same
+    /// pixels as one renderer for the whole picture: a pixel depends only on the polygons, in
+    /// their order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(tex: &'a [u8], tpal: &'a [u8], regs: &'a Regs3d, y0: usize, color: &'a mut [u32], depth: &'a mut [u32], attr: &'a mut [u32], wbuffer: bool) -> Self {
+        let y1 = y0 + color.len() / W;
         Renderer {
             tex,
             tpal,
-            io,
+            regs,
+            y0,
+            y1,
             color,
             depth,
             attr,
             wbuffer,
-            dispcnt: io.store16(0x60) as u32,
-            aref: if io.store16(0x60) & 4 != 0 { (io.store16(0x340) & 31) as u32 } else { 0 },
-            toon: std::array::from_fn(|i| {
-                let t = io.store16(0x380 + 2 * i as u32) as u32;
-                [six(t), six(t >> 5), six(t >> 10)]
-            }),
+            dispcnt: regs.dispcnt,
+            aref: if regs.dispcnt & 4 != 0 { (regs.alpha_ref & 31) as u32 } else { 0 },
+            toon: regs.toon.map(|t| [six(t as u32), six(t as u32 >> 5), six(t as u32 >> 10)]),
         }
-    }
-
-    fn reg(&self, off: u32) -> u16 {
-        self.io.store16(off)
     }
 
     /// The rear plane: CLEAR_COLOR / CLEAR_DEPTH, or the bitmaps in texture slots 2 and 3.
     pub fn clear(&mut self) {
-        let cc = self.reg(0x350) as u32 | (self.reg(0x352) as u32) << 16;
+        let cc = self.regs.clear_color;
         let id = (cc >> 24) & 63;
         let expand = |d: u32| (d & 0x7FFF) * 0x200 + ((d & 0x7FFF) + 1) / 0x8000 * 0x1FF;
         if self.dispcnt & (1 << 14) != 0 {
-            let ofs = self.reg(0x356) as usize;
+            let ofs = self.regs.clear_ofs as usize;
             let (ox, oy) = (ofs & 0xFF, (ofs >> 8) & 0xFF);
-            for y in 0..H {
+            for y in self.y0..self.y1 {
                 for x in 0..W {
                     let o = (((y + oy) & 0xFF) * 256 + ((x + ox) & 0xFF)) * 2;
                     let c = self.tex16(0x4_0000 + o) as u32;
                     let d = self.tex16(0x6_0000 + o) as u32;
-                    let i = y * W + x;
+                    let i = (y - self.y0) * W + x;
                     self.color[i] = pack([six(c), six(c >> 5), six(c >> 10)], if c & 0x8000 != 0 { 31 } else { 0 });
                     self.depth[i] = expand(d);
                     self.attr[i] = id;
@@ -230,23 +301,22 @@ impl<'a> Renderer<'a> {
             }
         } else {
             let c = pack([six(cc), six(cc >> 5), six(cc >> 10)], (cc >> 16) & 31);
-            let d = expand(self.reg(0x354) as u32);
+            let d = expand(self.regs.clear_depth as u32);
             self.color.fill(c);
             self.depth.fill(d);
             self.attr.fill(id);
         }
     }
 
-    fn translucent(&self, p: &Polygon) -> bool {
-        let a = (p.attr >> 16) & 31;
-        let fmt = (p.tex >> 26) & 7;
-        (1..=30).contains(&a) || (self.dispcnt & 1 != 0 && (fmt == 1 || fmt == 6))
-    }
-
-    /// Draw a frame's polygons: opaque ones in order, then translucent ones (sorted by their top
-    /// unless `manual`).
-    pub fn draw(&mut self, polys: &[Polygon], manual: bool) {
-        let (mut opaque, mut trans): (Vec<&Polygon>, Vec<&Polygon>) = polys.iter().partition(|p| !self.translucent(p));
+    /// The order polygons are drawn in: opaque ones in order, then translucent ones (sorted by
+    /// their top unless `manual`).
+    pub fn order<'p>(polys: &'p [Polygon], manual: bool, dispcnt: u32) -> Vec<&'p Polygon> {
+        let translucent = |p: &Polygon| {
+            let a = (p.attr >> 16) & 31;
+            let fmt = (p.tex >> 26) & 7;
+            (1..=30).contains(&a) || (dispcnt & 1 != 0 && (fmt == 1 || fmt == 6))
+        };
+        let (mut opaque, mut trans): (Vec<&Polygon>, Vec<&Polygon>) = polys.iter().partition(|p| !translucent(p));
         let key = |p: &&Polygon| {
             let ys = p.verts[..p.n as usize].iter().map(|v| v.y);
             (ys.clone().max().unwrap_or(0), ys.min().unwrap_or(0))
@@ -255,7 +325,13 @@ impl<'a> Renderer<'a> {
         if !manual {
             trans.sort_by_key(key);
         }
-        for p in opaque.into_iter().chain(trans) {
+        opaque.extend(trans);
+        opaque
+    }
+
+    /// Draw the polygons in `order` (`Renderer::order`) into this renderer's rows.
+    pub fn draw(&mut self, order: &[&Polygon]) {
+        for p in order {
             self.polygon(p);
         }
     }
@@ -270,8 +346,10 @@ impl<'a> Renderer<'a> {
             return;
         }
         let v = &p.verts[..n];
-        let drawn = if ctx.poly_alpha == 0 { 0 } else { self.fill(&ctx, v) };
-        if ctx.poly_alpha == 0 || drawn == 0 {
+        // the edges are drawn instead when the fill covers no pixel centre anywhere (not just
+        // in this band)
+        let drawn = ctx.poly_alpha != 0 && (self.fill(&ctx, v) > 0 || covers_any(v, 0, self.y0) || covers_any(v, self.y1, H));
+        if ctx.poly_alpha == 0 || !drawn {
             // wire-frames, and polygons too thin to cover a pixel centre: their edges
             for i in 0..n {
                 self.line(&ctx, &v[i], &v[(i + 1) % n]);
@@ -279,43 +357,21 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    /// Scanline fill of a convex polygon; returns the pixels covered.
+    /// Scanline fill of a convex polygon over this renderer's rows; returns the pixels covered.
     fn fill(&mut self, ctx: &Ctx, v: &[Vertex]) -> usize {
-        let ymin = v.iter().map(|v| v.y).min().unwrap().max(0);
-        let ymax = v.iter().map(|v| v.y).max().unwrap().min(H as i32);
+        let ymin = v.iter().map(|v| v.y).min().unwrap().max(self.y0 as i32);
+        let ymax = v.iter().map(|v| v.y).max().unwrap().min(self.y1 as i32);
         let mut ia = [Interp::default(); 10];
         for (d, s) in ia.iter_mut().zip(v) {
             *d = Interp::at(s);
         }
         let mut covered = 0;
         for y in ymin..ymax {
-            let yc = y as f64 + 0.5;
-            let mut left: Option<(f64, Interp)> = None;
-            let mut right: Option<(f64, Interp)> = None;
-            for i in 0..v.len() {
-                let (a, b) = (&v[i], &v[(i + 1) % v.len()]);
-                let (ya, yb) = (a.y as f64, b.y as f64);
-                if (yc < ya.min(yb)) || (yc >= ya.max(yb)) || ya == yb {
-                    continue;
-                }
-                let t = (yc - ya) / (yb - ya);
-                let x = a.x as f64 + (b.x as f64 - a.x as f64) * t;
-                let at = Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
-                if left.as_ref().is_none_or(|l| x < l.0) {
-                    left = Some((x, at));
-                }
-                if right.as_ref().is_none_or(|r| x > r.0) {
-                    right = Some((x, at));
-                }
-            }
-            let (Some((xl, al)), Some((xr, ar))) = (left, right) else { continue };
-            if xr <= xl {
-                continue;
-            }
-            let x0 = ((xl - 0.5).ceil() as i32).max(0);
-            let x1 = ((xr - 0.5).ceil() as i32).min(W as i32);
+            let Some((xl, xr, x0, x1, il, ir)) = span(v, y) else { continue };
+            let lerp = |(i, t): (usize, f64)| Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
+            let (al, ar) = (lerp(il), lerp(ir));
             let d = Interp::diff(&al, &ar);
-            let row = y as usize * W;
+            let row = (y as usize - self.y0) * W;
             for x in x0..x1 {
                 let t = (x as f64 + 0.5 - xl) / (xr - xl);
                 self.pixel(ctx, row + x as usize, &al, &d, t);
@@ -334,8 +390,8 @@ impl<'a> Renderer<'a> {
             let t = if steps == 0 { 0.0 } else { k as f64 / steps as f64 };
             let x = a.x + ((b.x - a.x) as f64 * t).round() as i32;
             let y = a.y + ((b.y - a.y) as f64 * t).round() as i32;
-            if (0..W as i32).contains(&x) && (0..H as i32).contains(&y) {
-                self.pixel(ctx, y as usize * W + x as usize, &ia, &d, t);
+            if (0..W as i32).contains(&x) && (self.y0 as i32..self.y1 as i32).contains(&y) {
+                self.pixel(ctx, (y as usize - self.y0) * W + x as usize, &ia, &d, t);
             }
         }
     }
