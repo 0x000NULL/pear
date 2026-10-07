@@ -98,7 +98,9 @@ in tenths of a dB, and for the output to follow x the entry has to make up for t
 entry(x) = 127 * 10^(x/200) * divider(x), rounded. Each divider's range then starts near 7Fh,
 which fits GBATEK's 00h..7Fh. The earlier guess (one curve with no divider make-up) left SDK
 music about 15 dB too quiet: index 252h gave 20 where this gives 115. Rounding at the segment
-edges is not known. The listening pass at the M6 exit is the final check.
+edges is not known. **The listening pass (M6 exit, 2026-10-07): "Sounds perfect"** on NSMB
+(title, Minigames, Whack-a-Monty) and Pokémon Diamond (title, intro, Twinleaf Town, the save),
+which use ADPCM and, in NSMB, PSG.
 
 ### Geometry engine status (before M7)
 
