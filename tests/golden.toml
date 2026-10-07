@@ -117,3 +117,17 @@ frames = 30
 shot = [
     { frame = 30, name = "pass", top = "b3caf9b3bc17f204", bottom = "e4effb7a33e06318" },
 ]
+
+# obj2d: Engine A OBJs, one page per 40 frames; the bottom screen describes each page.
+[[rom]]
+name = "obj2d"
+path = "built/obj2d.nds"
+frames = 240
+shot = [
+    { frame = 36, name = "shapes", top = "149e97e021389bab", bottom = "266814491b9f333b" },
+    { frame = 76, name = "mapping-ext-palettes", top = "b834d745c5ab17a0" },
+    { frame = 116, name = "affine", top = "9965188ad69e6dce" },
+    { frame = 156, name = "priorities", top = "99e0a2e8e4c56121" },
+    { frame = 196, name = "bitmap-obj-window", top = "8be9aa1767ebc4d1" },
+    { frame = 236, name = "bitmap2d-mosaic-wrap", top = "f427d869743a02f6" },
+]
