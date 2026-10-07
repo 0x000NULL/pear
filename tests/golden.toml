@@ -47,3 +47,43 @@ shot = [
     { frame = 915, name = "memory-menu-at-tcm", top = "34ae10f34667c194" },
     { frame = 950, name = "memory-tcm", top = "ab7aef078391f14e" },
 ]
+
+# M2: IPC, DS MATH and memory control (WRAM / VRAM banking, which also needs IPCSYNC and the FIFO).
+[[rom]]
+name = "rockwrestler-system"
+path = "rockwrestler/rockwrestler.nds"
+input = "rockwrestler-system.toml"
+frames = 900
+shot = [
+    { frame = 110, name = "ipcsync", top = "ab7aef078391f14e" },
+    { frame = 185, name = "ipcfifo", top = "ab7aef078391f14e" },
+    { frame = 217, name = "ipc-menu", top = "9a50e22dfc25fa85" },
+    { frame = 260, name = "ipcfifo-irq", top = "ab7aef078391f14e" },
+    { frame = 385, name = "sqrt-32", top = "ab7aef078391f14e" },
+    { frame = 460, name = "sqrt-64", top = "ab7aef078391f14e" },
+    { frame = 535, name = "div-32-32", top = "ab7aef078391f14e" },
+    { frame = 610, name = "div-64-32", top = "ab7aef078391f14e" },
+    { frame = 642, name = "ds-math-menu", top = "1412301d1bce3984" },
+    { frame = 685, name = "div-64-64", top = "ab7aef078391f14e" },
+    { frame = 810, name = "wram-cnt", top = "ab7aef078391f14e" },
+    { frame = 842, name = "memory-menu", top = "d8fbdea551a1d764" },
+    { frame = 885, name = "vram-cnt", top = "ab7aef078391f14e" },
+]
+
+# Pear's own test ROMs (tests/roms, MIT), built into PEAR_TESTS_DIR/built by
+# scripts/build-test-roms.sh.
+[[rom]]
+name = "hello"
+path = "built/hello.nds"
+frames = 60
+shot = [
+    { frame = 60, name = "both-screens", top = "8308536a87097731", bottom = "e9bc45e233bab413" },
+]
+
+[[rom]]
+name = "swi"
+path = "built/swi.nds"
+frames = 30
+shot = [
+    { frame = 30, name = "pass", top = "c9c9dc20e14d1db0" },
+]

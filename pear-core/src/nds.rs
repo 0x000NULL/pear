@@ -2,13 +2,19 @@
 //!
 //! Clocks: the ARM7 runs at 33.513982 MHz and the ARM9 at twice that. A scanline is 355 dots of
 //! 6 ARM7 cycles (2130), a frame 263 lines (192 visible), so 560190 ARM7 cycles, about 59.83 Hz
-//! (GBATEK "DS LCD Video Timings"). The CPUs are interleaved a scanline at a time for now.
+//! (GBATEK "DS LCD Video Timings"); HBlank starts at dot 256 (ARM7 cycle 1536 of the line).
+//!
+//! Scheduling: `time` is the scheduler clock in ARM7 cycles. The CPUs run in slices of at most
+//! `SLICE` ARM7 cycles, cut short at the next line event or timer overflow, each CPU catching up
+//! to the slice end (the ARM9 to twice it); timers and line events are processed between
+//! slices.
 
 use crate::boot;
 use crate::cart::{Cart, CartError};
 use crate::firmware::{self, UserSettings};
-use crate::io::IRQ_VBLANK;
-use crate::system::{Arm7Bus, Arm9Bus, System};
+use crate::dma::Timing;
+use crate::io::{IRQ_HBLANK, IRQ_VBLANK};
+use crate::system::{Arm7Bus, Arm9Bus, System, Who};
 use pear_arm::{Arch, Cpu};
 
 pub const SCREEN_W: usize = 256;
@@ -17,6 +23,10 @@ pub const LINES: u16 = 263;
 pub const ARM7_CYCLES_PER_LINE: u64 = 2130;
 pub const ARM9_CYCLES_PER_LINE: u64 = 2 * ARM7_CYCLES_PER_LINE;
 pub const ARM7_HZ: f64 = 33_513_982.0;
+/// ARM7 cycle of a line at which HBlank starts.
+pub const HBLANK_START: u64 = 1536;
+/// Longest CPU slice, in ARM7 cycles.
+const SLICE: u64 = 64;
 
 /// Frame rate: ARM7 clock / (2130 * 263).
 pub fn frame_rate() -> f64 {
@@ -31,6 +41,8 @@ pub struct Nds {
     pub top: Vec<u32>,
     pub bottom: Vec<u32>,
     pub frame: u64,
+    /// Scheduler clock (ARM7 cycles): the start of the current slice.
+    pub time: u64,
 }
 
 impl Nds {
@@ -48,6 +60,7 @@ impl Nds {
             top: vec![0; SCREEN_W * SCREEN_H],
             bottom: vec![0; SCREEN_W * SCREEN_H],
             frame: 0,
+            time: 0,
         };
         boot::direct_boot(&mut nds.sys, &mut nds.arm9, &mut nds.arm7);
         Ok(nds)
@@ -66,15 +79,34 @@ impl Nds {
     /// Run until the start of the next frame (line 0).
     pub fn run_frame(&mut self) {
         for line in 0..LINES {
+            let base = self.time;
             self.begin_line(line);
             if line == SCREEN_H as u16 {
                 crate::video::render(&self.sys, &mut self.top, &mut self.bottom);
+                self.sys.dma_trigger(Who::Arm9, Timing::VBlank);
+                self.sys.dma_trigger(Who::Arm7, Timing::VBlank);
             }
-            let t9 = self.sys.cycles9 + ARM9_CYCLES_PER_LINE;
-            let t7 = self.sys.cycles7 + ARM7_CYCLES_PER_LINE;
-            self.run_until(t9, t7);
+            self.run_to(base + HBLANK_START);
+            self.hblank(line);
+            self.run_to(base + ARM7_CYCLES_PER_LINE);
         }
         self.frame += 1;
+    }
+
+    /// Run both CPUs and the timers up to scheduler time `target`.
+    pub fn run_to(&mut self, target: u64) {
+        while self.time < target {
+            let mut next = target.min(self.time + SLICE);
+            for t in &self.sys.timers {
+                if let Some(at) = t.next_event() {
+                    next = next.min(at.max(self.time + 1));
+                }
+            }
+            self.run_until(2 * next, next);
+            self.time = next;
+            self.sys.run_timers(Who::Arm9);
+            self.sys.run_timers(Who::Arm7);
+        }
     }
 
     fn run_until(&mut self, t9: u64, t7: u64) {
@@ -99,6 +131,20 @@ impl Nds {
                 bus7.sys.halted7 = false;
             }
             self.arm7.step(&mut bus7);
+        }
+    }
+
+    /// HBlank: DISPSTAT.1, its interrupt, and (visible lines only) ARM9 HBlank DMA.
+    fn hblank(&mut self, line: u16) {
+        let s = &mut self.sys;
+        for io in [&mut s.io9, &mut s.io7] {
+            io.dispstat |= 2;
+            if io.dispstat & 0x10 != 0 {
+                io.if_ |= IRQ_HBLANK;
+            }
+        }
+        if line < SCREEN_H as u16 {
+            s.dma_trigger(Who::Arm9, Timing::HBlank);
         }
     }
 

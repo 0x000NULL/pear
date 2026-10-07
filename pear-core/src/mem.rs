@@ -43,7 +43,6 @@ pub struct Memory {
     pub dtcm: Vec<u8>,
     pub palette: Vec<u8>,
     pub oam: Vec<u8>,
-    pub vram: Vec<u8>,
     /// WRAMCNT (4000247h): 0 = 32K to ARM9, 1 = 2nd 16K to ARM9 / 1st to ARM7, 2 = the reverse,
     /// 3 = 32K to ARM7.
     pub wramcnt: u8,
@@ -65,7 +64,6 @@ impl Memory {
             dtcm: vec![0; DTCM_SIZE],
             palette: vec![0; PALETTE_SIZE],
             oam: vec![0; OAM_SIZE],
-            vram: vec![0; VRAM_SIZE],
             wramcnt: 3,
         }
     }

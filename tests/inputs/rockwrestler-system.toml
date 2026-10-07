@@ -1,0 +1,160 @@
+# rockwrestler system tests (M2): IPC (IPCSYNC, IPCFIFO, IPCFIFO IRQ), DS MATH (SQRT 32/64,
+# DIV 32/32, 64/32, 64/64) and MEMORY (WRAM CNT, VRAM CNT). Same conventions as
+# rockwrestler.toml: A runs a test, B returns, keys act on press edges.
+
+[[step]]
+at = 30
+buttons = ["DOWN"]
+frames = 2
+[[step]]
+at = 40
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # IPC
+at = 50
+buttons = ["A"]
+frames = 2
+[[step]]   # IPCSYNC
+at = 70
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 115
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 130
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # IPCFIFO
+at = 145
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 190
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 205
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # IPCFIFO IRQ
+at = 220
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 265
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 280
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # main
+at = 295
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 310
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # DS MATH
+at = 325
+buttons = ["A"]
+frames = 2
+[[step]]   # SQRT32
+at = 345
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 390
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 405
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # SQRT64
+at = 420
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 465
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 480
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # DIV32
+at = 495
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 540
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 555
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # DIV6432
+at = 570
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 615
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 630
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # DIV6464
+at = 645
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 690
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 705
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # main
+at = 720
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 735
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # MEMORY
+at = 750
+buttons = ["A"]
+frames = 2
+[[step]]   # WRAM
+at = 770
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 815
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 830
+buttons = ["DOWN"]
+frames = 2
+[[step]]   # VRAM
+at = 845
+buttons = ["A"]
+frames = 2
+[[step]]
+at = 890
+buttons = ["B"]
+frames = 2
+[[step]]
+at = 905
+buttons = ["DOWN"]
+frames = 2

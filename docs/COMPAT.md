@@ -4,10 +4,11 @@ Every test ROM and title checked, with its result. Each failure states its cause
 in `tests/golden.toml` (test ROMs) and `tests/compat.toml` (titles, with xxh3 frame checkpoints);
 a golden is pinned only after a person has looked at the PNG.
 
-**Summary (2026-10-07, M1):** ARM7TDMI SingleStepTests 100% of 2,115,919 checked (full run);
-armwrestler all pages OK (ARM, Thumb, ARMv5TE); rockwrestler ARMv4, all 11 ARMv5 tests and TCM
-OK; 26 reviewed screenshot goldens (`tests/golden.toml`). IPC FIFO, DS maths, WRAM/VRAM CNT are
-M2; nothing but Engine A's VRAM display renders yet (2D engines in M3).
+**Summary (2026-10-07, M2):** ARM7TDMI SingleStepTests 100% of 2,115,919 checked (full run);
+armwrestler all pages OK (ARM, Thumb, ARMv5TE); rockwrestler every test OK (ARMv4, 11 ARMv5,
+IPC 3, DS MATH 5, WRAM CNT, VRAM CNT, TCM); Pear's own `swi` ROM 21/21 and `hello` on both
+screens (libnds boots on the HLE BIOS). 41 reviewed screenshot goldens (`tests/golden.toml`).
+Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M3).
 
 ## Boot
 
@@ -26,8 +27,36 @@ M2; nothing but Engine A's VRAM display renders yet (2D engines in M3).
 | rockwrestler ARMv4 (condition codes) | PASS | screen "OK" (a failure draws "FAIL nnn") |
 | rockwrestler ARMv5 (CLZ, QADD/QSUB, QDADD/QDSUB, SMULxy, SMLAxy, SMULWy, SMLAWy, SMLALxy, BLX, LDR/POP/LDM r15, LDM/STM) | PASS | 11/11 "OK"; menu shots pin the cursor on the intended test |
 | rockwrestler MEMORY > TCM | PASS | "OK" |
-| rockwrestler IPC, DS MATH, WRAM CNT, VRAM CNT | not run | M2 (IPC FIFO, DIV/SQRT, WRAM/VRAM banking) |
 | pear-arm ARMv5TE unit tests (14) | PASS | `pear-arm/src/cpu/tests/v5.rs`: CLZ, Q*, halfword multiplies, BLX (both forms, ARM and Thumb), LDRD/STRD, PC loads interworking, LDM/STM base rules, empty list, MUL carry, BKPT, cond NV / PLD, MRC/MCR |
+
+## System (M2)
+
+| Test | Result | Notes |
+|---|---|---|
+| rockwrestler IPC: IPCSYNC, IPCFIFO, IPCFIFO IRQ | PASS | 3/3 "OK" (input `tests/inputs/rockwrestler-system.toml`; menu shots pin the cursor) |
+| rockwrestler DS MATH: SQRT 32, SQRT 64, DIV 32/32, 64/32, 64/64 | PASS | 5/5 "OK" (results only; the test does not check timing) |
+| rockwrestler MEMORY: WRAM CNT, VRAM CNT | PASS | "OK" (both also need IPCSYNC and the FIFO between the CPUs) |
+| Pear `swi` (tests/roms/swi) | PASS | 21/21 ARM9 BIOS checks, result block `PEARSWI1` read by `pear-test/tests/own_roms.rs`; golden of the PASS screen |
+| Pear `hello` (tests/roms/hello) | PASS | libnds (BlocksDS 1.24.0, default ARM7 core) boots; text consoles on Engine A and Engine B; frame counter advances (VBlankIntrWait); golden of both screens |
+| pear-core unit tests (22) | PASS | VRAM banking (MST/OFS, overlap OR, ARM7 WRAM + VRAMSTAT), timers (prescaler, cascade, stop), maths unit (DIV0, -MAX/-1), IPC FIFO (errors, IRQ edges), decompressors (LZ77 8/16-bit, RL, Huffman), BIOS tables, CP15 |
+
+### HLE BIOS
+
+Every SWI is serviced in Rust (`pear-core/src/bios/mod.rs`) from GBATEK "BIOS Functions"; the
+BIOS images hold only exception vectors, the IRQ dispatcher (to the handler at [DTCM+3FFCh] /
+[380FFFCh]) and a callback return stub (`bios/image.rs`, our own code). Known differences:
+- **Timing**: SWIs take no time beyond their memory accesses, except WaitByLoop (4 ARM7 / 8 ARM9
+  cycles per iteration), CpuSet/CpuFastSet/decompression (2 cycles per unit).
+- **Invalid SWI numbers** and **Div by zero** take the real SWI exception, which spins at the
+  vector (hardware jumps to 0 / loops forever).
+- **IntrWait on the ARM9** keeps GBATEK's bug: the first pass always waits for one interrupt.
+- **Sleep** and **CustomHalt C0h** halt like Halt (no sleep mode yet). **GetBootProcs** returns 0.
+- **GetSineTable** is SIN(i*90/64 deg)*8000h truncated, **GetPitchTable** (2^(i/768)-1)*10000h
+  rounded (matches GBATEK's end value FF8Ah). **GetVolumeTable** is a guess: GBATEK gives only
+  the range 00h-7Fh; ours is a 1/8 dB-per-step curve ending at 7Fh. A hardware capture of the
+  three tables would settle them; the ARM7-only SWIs are not covered by a test ROM yet.
+- **ReadByCallback decompressors** run the game's callbacks in the caller's mode and stack
+  (hardware: the BIOS's own); registers r1-r14 are restored on return.
 
 ### ARM7TDMI SingleStepTests
 
