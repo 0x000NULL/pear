@@ -36,6 +36,7 @@ Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M
 | rockwrestler IPC: IPCSYNC, IPCFIFO, IPCFIFO IRQ | PASS | 3/3 "OK" (input `tests/inputs/rockwrestler-system.toml`; menu shots pin the cursor) |
 | rockwrestler DS MATH: SQRT 32, SQRT 64, DIV 32/32, 64/32, 64/64 | PASS | 5/5 "OK" (results only; the test does not check timing) |
 | rockwrestler MEMORY: WRAM CNT, VRAM CNT | PASS | "OK" (both also need IPCSYNC and the FIFO between the CPUs) |
+| Pear `cart` (tests/roms/cart) | PASS | 8/8: B8 chip ID = boot ID, 200h B7 read, 4K wrap, <8000h redirect, mirroring, card DMA, IF.19, AUXSPI RDSR answers. Result block `PEARCRT1` + golden |
 | Pear `swi` (tests/roms/swi) | PASS | 21/21 ARM9 BIOS checks, result block `PEARSWI1` read by `pear-test/tests/own_roms.rs`; golden of the PASS screen |
 | Pear `hello` (tests/roms/hello) | PASS | libnds (BlocksDS 1.24.0, default ARM7 core) boots; text consoles on Engine A and Engine B; frame counter advances (VBlankIntrWait); golden of both screens |
 | Pear `sysio` (tests/roms/sysio) | PASS | libnds's ARM7 core reads the firmware user settings over SPI (birthday 10/6, name "Pear"); `readFirmware(8)` = "MACP"; time() = the RTC (2026-01-01 00:00:00 + emulated time); touchRead sees a touch at pixel (100, 50) as (101, 51), see below. Result block `PEARSIO1` + golden of both screens |
@@ -121,7 +122,9 @@ DSi-only cartridges (unit code 03h) are refused. DSi-enhanced cartridges (02h) r
 
 Interim exit titles (2026-10-07): stand-ins until the planned titles (Phoenix
 Wright, Pokemon Diamond, NSMB, Mario Kart DS, Metroid Prime Hunters, Layton) are dumped. Read
-only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. No goldens pinned yet.
+only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. Checkpoints (both screens, sha1-checked) in
+`tests/compat.toml`, run by `pear-test/tests/compat.rs`; the first ones were reviewed on a
+contact sheet (at a74c643).
 
 | Title | Code | sha1 | Result (M3, cart bus) |
 |---|---|---|---|

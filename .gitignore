@@ -7,6 +7,8 @@
 *.sav
 *.dsv
 *.bin
+# test-ROM payloads (our own, generated: see each ROM's Makefile)
+!tests/roms/**/nitrofs/*.bin
 *.wav
 *.log
 *.png
