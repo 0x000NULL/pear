@@ -117,7 +117,7 @@ impl View {
     /// the unrotated canvas when the view is turned. The gap is `bg`.
     pub fn compose(&self, top: &[u32], bottom: &[u32], bg: u32, out: &mut Vec<u32>, scratch: &mut Vec<u32>) {
         let (bw, bh) = self.base_size();
-        let target: &mut Vec<u32> = if self.rotation % 4 == 0 { &mut *out } else { &mut *scratch };
+        let target: &mut Vec<u32> = if self.rotation.is_multiple_of(4) { &mut *out } else { &mut *scratch };
         target.clear();
         target.resize(bw * bh, bg);
         for pl in self.places() {
@@ -134,7 +134,7 @@ impl View {
                 }
             }
         }
-        if self.rotation % 4 != 0 {
+        if !self.rotation.is_multiple_of(4) {
             rotate(scratch, bw, bh, self.rotation, out);
         }
     }
