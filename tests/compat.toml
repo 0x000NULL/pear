@@ -14,8 +14,8 @@ sha1 = "740105dd2f9719d88b73053bc1638681e6ae9042"
 input = "edgeworth.toml"
 frames = 1500
 shot = [
-    { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb", pending = "M7: 3D BG0" },
-    { frame = 1500, name = "episode-select", top = "fc1c082b8eca4d9d", bottom = "bc367e32d65a9cce", pending = "M7: 3D BG0" },
+    { frame = 600, name = "title", top = "31d15bd2911c3017", bottom = "93db25f709c73fdb" },
+    { frame = 1500, name = "episode-select", top = "fc1c082b8eca4d9d", bottom = "bc367e32d65a9cce" },
 ]
 
 [[title]]
@@ -26,8 +26,8 @@ input = "start-a-touch.toml"
 frames = 1450
 shot = [
     { frame = 601, name = "title", top = "4637fdba0fac219d", bottom = "0e66f3e25f66a5a7" },
-    # The battle map is Engine A BG0 in 3D mode on the bottom screen: black until M7.
-    { frame = 1450, name = "free-battle-map", top = "5122fbeb16885ed4", bottom = "18e48b68e1066b2b", pending = "M7: 3D BG0" },
+    # The battle map is Engine A BG0 in 3D mode on the bottom screen (re-pinned at M7).
+    { frame = 1450, name = "free-battle-map", top = "5122fbeb16885ed4", bottom = "350cae133c71c50a" },
 ]
 
 [[title]]
@@ -62,7 +62,7 @@ sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
 input = "jfa.toml"
 frames = 3000
 shot = [
-    { frame = 600, name = "title", top = "4be5cc45fdb0fd12", bottom = "a8e693b6ca4a9f82", pending = "M7: 3D BG0" },
+    { frame = 600, name = "title", top = "4be5cc45fdb0fd12", bottom = "9616fb9c25b78576" },
     { frame = 2190, name = "dream-dialogue", top = "bb6104c15a992f9f", bottom = "a6100413a9851ede" },
     { frame = 3000, name = "dream-judge", top = "96ccd4bcc4b373d3", bottom = "a6100413a9851ede" },
 ]
@@ -74,8 +74,9 @@ sha1 = "a46233d8b79a69ea87aa295a0efad5237d02841e"
 input = "diamond.toml"
 frames = 2745
 shot = [
-    # The title's bottom screen is Engine A BG0 in 3D mode (opaque black clear): black until M7.
-    { frame = 720, name = "title", top = "7595c1b959e9af91", bottom = "ee804f1480f158cd", pending = "M7: 3D BG0" },
+    # The title's bottom screen is Engine A BG0 in 3D mode (opaque black clear): Dialga. Re-pinned
+    # at M7; M8 re-reviews its jagged edges and blue speckle against GBATEK's rules.
+    { frame = 720, name = "title", top = "7595c1b959e9af91", bottom = "c5b299f68ee23216", pending = "M8: re-review Dialga edges/speckle" },
     { frame = 1800, name = "rowan-intro", top = "7cd81c85dc8c65a9", bottom = "bf13057e534355c2" },
     { frame = 2400, name = "advice-menu", top = "a729898cad274bd0", bottom = "bf13057e534355c2" },
     { frame = 2745, name = "touch-screen-info", top = "576f156c409f6625", bottom = "d83bc3f181fcc36f" },
@@ -88,8 +89,8 @@ sha1 = "a22713711b5cd58dfbafc9688dadea66c59888ce"
 input = "nsmb.toml"
 frames = 960
 shot = [
-    { frame = 300, name = "select-a-game", top = "95fa4ed50c475455", bottom = "39be91a5a7fab376", pending = "M7: 3D BG0" },
-    { frame = 960, name = "file-select", top = "00bb6fc638b5974e", bottom = "d20dd92f12429325", pending = "M7: 3D BG0" },
+    { frame = 300, name = "select-a-game", top = "35f5c4b092fd314a", bottom = "39be91a5a7fab376" },
+    { frame = 960, name = "file-select", top = "101ed4d629ac228d", bottom = "d20dd92f12429325" },
 ]
 
 [[title]]
@@ -99,14 +100,14 @@ sha1 = "dd2841e98b0301831c617e401d8400f7adc394b0"
 frames = 900
 shot = [
     { frame = 300, name = "logo", top = "3976ce8026cf4e40", bottom = "cd6123546f28841d" },
-    { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "72e0ec5b5d8c8924", pending = "M7: 3D BG0" },
+    { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "b2f64c20326f952a" },
 ]
 
 # The M4 exit: Justice for All played by touch alone (tests/inputs/jfa-touch.toml, no buttons):
 # the title, the trial's first choice, Gumshoe's cross-examination (Press: "Hold it!"), the
 # Court Record opened and closed again. JFA draws its touch buttons (the title prompt, the
-# answers, the next-statement arrow, the evidence icons) on 3D BG0: invisible until M7, so
-# every in-game shot is pending.
+# answers, the next-statement arrow, the evidence icons) on 3D BG0: invisible until M7, which
+# re-pinned every in-game shot.
 [[title]]
 name = "jfa-touch"
 file = "Phoenix Wright - Ace Attorney - Justice for All (USA).nds"
@@ -114,10 +115,10 @@ sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
 input = "jfa-touch.toml"
 frames = 44690
 shot = [
-    { frame = 19990, name = "trial-choice", top = "5c54d5cb4b07a371", bottom = "848f225bfedc680c", pending = "M7: 3D BG0" },
-    { frame = 43000, name = "cross-examination", top = "f6c5b71fc7335e15", bottom = "42edcfc7c60d1991", pending = "M7: 3D BG0" },
-    { frame = 44290, name = "court-record", top = "96cf9e4bfcd440bf", bottom = "99fba13b0fcdcf77", pending = "M7: 3D BG0" },
-    { frame = 44690, name = "after-back", top = "c41b574b94ecff73", bottom = "848f225bfedc680c", pending = "M7: 3D BG0" },
+    { frame = 19990, name = "trial-choice", top = "5c54d5cb4b07a371", bottom = "8873af27a1d0f798" },
+    { frame = 43000, name = "cross-examination", top = "f6c5b71fc7335e15", bottom = "fe3c019d694528b4" },
+    { frame = 44290, name = "court-record", top = "96cf9e4bfcd440bf", bottom = "fa2ed6c1c1c93c02" },
+    { frame = 44690, name = "after-back", top = "c41b574b94ecff73", bottom = "4015831bdd6c5100" },
 ]
 
 [[title]]
@@ -128,11 +129,13 @@ input = "diamond-save.toml"
 frames = 15832
 reboot_at = 14036
 shot = [
-    # Saved in Twinleaf Town; the overworld behind the menus is 3D (black until M7).
-    { frame = 11000, name = "save-prompt", top = "a63c6e04cdb3939b", bottom = "0898eebb4aabd22f", pending = "M7: 3D BG0" },
+    # Saved in Twinleaf Town; the overworld (the player's room) is Engine A BG0 in 3D mode,
+    # re-pinned at M7 behind the menus and added without them.
+    { frame = 10650, name = "overworld-room", top = "cdf93d11e54b6a2d", bottom = "0898eebb4aabd22f" },
+    { frame = 11000, name = "save-prompt", top = "b57ad08cd1b9c308", bottom = "0898eebb4aabd22f" },
     # After the reboot: the main menu reads the save back (CONTINUE, PLAYER A, 0 badges).
     { frame = 15290, name = "main-menu-continue", top = "5220ec8a64a28ad9", bottom = "3389eb3e22178950" },
-    { frame = 15832, name = "start-menu-reloaded", top = "0ad6aae959491fdb", bottom = "0898eebb4aabd22f", pending = "M7: 3D BG0" },
+    { frame = 15832, name = "start-menu-reloaded", top = "aa22c3b6b7ad7eee", bottom = "0898eebb4aabd22f" },
 ]
 
 [[title]]
@@ -144,8 +147,26 @@ frames = 5216
 reboot_at = 4200
 shot = [
     { frame = 1016, name = "empty-table", top = "540ee12f925d96ca", bottom = "a884a38a6db2d384" },
-    # The round over: 55 enters the table (the new entry blinks).
-    { frame = 3500, name = "high-score", top = "362eb0f263aa2f92", bottom = "2e9e3c72634e048a" },
-    # After the reboot: the table reads 55 back.
-    { frame = 5216, name = "table-after-reboot", top = "540ee12f925d96ca", bottom = "2858fc9e1e06ac2c" },
+    # The round over: 56 enters the table (the new entry blinks). It was 55 before M7: the score
+    # moved when the geometry engine went live and the game's timing changed (COMPAT "3D (M7)").
+    { frame = 3500, name = "high-score", top = "1a24a5ac02839cfd", bottom = "d55235b679b8b946" },
+    # After the reboot: the table reads 56 back.
+    { frame = 5216, name = "table-after-reboot", top = "540ee12f925d96ca", bottom = "a59dfc030a311906" },
+]
+
+[[title]]
+name = "nsmb-play"
+file = "New Super Mario Bros. (USA, Australia).nds"
+sha1 = "a22713711b5cd58dfbafc9688dadea66c59888ce"
+input = "nsmb-play.toml"
+frames = 5190
+shot = [
+    # The opening cutscene: 3D Mario by the castle.
+    { frame = 2250, name = "cutscene", top = "0863ae5d78c8441b", bottom = "3389eb3e22178950" },
+    # The World 1 map (3D) with the world overview on the bottom screen.
+    { frame = 4100, name = "world-map", top = "acc55402c4f306a6", bottom = "cc731cdb556a6fac" },
+    # 1-1 after the intro: Mario stands at the start.
+    { frame = 5040, name = "level-1-1", top = "c53c4299c0461950", bottom = "6e1fc9566f4f0c0e" },
+    # Walking right: the first Goomba and ? blocks.
+    { frame = 5190, name = "goomba", top = "eba706f3f603cf6d", bottom = "0c02f662655587f4" },
 ]

@@ -102,15 +102,46 @@ edges is not known. **The listening pass (M6 exit, 2026-10-07): "Sounds perfect"
 (title, Minigames, Whack-a-Monty) and Pokémon Diamond (title, intro, Twinleaf Town, the save),
 which use ADPCM and, in NSMB, PSG.
 
-### Geometry engine status (before M7)
+### 3D (M7)
 
-No 3D yet: geometry commands are stored and dropped, and BG0 in 3D mode (DISPCNT.3) draws
-nothing. GXSTAT (4000600h) reads as GBATEK "DS 3D Status" describes an engine that takes every
-command at once: FIFO count 0, less than half full (bit 25), empty (bit 26), not busy (bit 27),
-test and stack bits 0. Only the IRQ condition (bits 30-31) is writable; the GXFIFO IRQ (IF bit
-21) is level-triggered, so with condition 1 or 2 it is requested at once and again after every
-acknowledge. Without it Pokémon Diamond hangs on its title screen: it polls bit 25 before
-writing more geometry commands.
+`pear-core/src/gpu3d/`, from GBATEK "DS 3D Video" and its sub-chapters.
+
+- **Command FIFO** (`mod.rs`): packed GXFIFO words and the command ports both feed one queue.
+  Commands execute at once (no per-command timing yet), except that SWAP_BUFFERS halts the
+  engine until line 192. While halted the queue fills, and GXSTAT shows the real FIFO count and
+  the busy flag. The GXFIFO IRQ follows the FIFO level. Geometry-FIFO DMA moves bursts of 112
+  words while fewer than 128 entries are queued.
+- **Geometry engine** (`geometry.rs`):
+  - every command: the matrix stacks with their error bit, lighting, the texture-coordinate
+    modes, BOX_TEST, POS_TEST and VEC_TEST, and the result registers;
+  - polygon assembly for triangles, quads and strips;
+  - facing from the determinant, and culling;
+  - clipping in clip space (Sutherland-Hodgman, with the far-plane rule from POLYGON_ATTR);
+  - the viewport, and z or w depth.
+- **Rendering engine** (`render.rs`), at line 214 (48 lines before display):
+  - the rear plane clear;
+  - opaque polygons first, then translucent ones sorted by Y unless the swap asks for manual
+    order;
+  - a scanline fill with perspective-correct interpolation, and lines for wireframe and
+    degenerate polygons;
+  - the depth test (less, or equal within 200h), the shadow-polygon stencil and the alpha test;
+  - the translucent blend with the same-polygon-ID rule, and depth updates per attribute bit 11;
+  - modulate, decal, toon and highlight shading;
+  - all seven texture formats, including 4x4 compressed.
+- **The 3D layer in the 2D compositor**: BG0 in 3D mode takes the picture with BG0HOFS. As the
+  first blend target, a 3D pixel blends by its own alpha (eva = (a+1)/2) rather than by
+  EVA/EVB, so opaque 3D pixels stay opaque.
+
+Not yet (M8): edge marking, fog, anti-aliasing, exact fill and edge rules, the clear image,
+command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
+
+**Timing-sensitive checkpoints.** Before M7 every command was taken at once and GXSTAT always
+read idle. Now that the engine really runs, games see a busy flag, a filling FIFO and a halt
+after each swap, so their frame timing changed. NSMB's Whack-a-Monty (nsmb-save) now scores 56
+where it scored 55: the same scripted taps meet the moles at different moments. The save path is
+still proven, because 56 is read back after the reboot. Input-driven gameplay checkpoints are
+timing-sensitive by nature. When a later timing fix moves one, the review question is "is the
+new frame still correct?", not "did it match?".
 
 ### Wifi hardware (M5)
 
@@ -263,7 +294,7 @@ as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K
 1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected; a save-type
 table keyed on the game code is owed before v0.1.0 (PROGRESS, open thread 7).
 
-### 3D layer use (before M7)
+### 3D layer use (survey before M7)
 
 Frames in which each title issues geometry commands while Engine A's BG0 is in 3D mode and
 displayed, over the frames its checkpoints run (an upper bound: a frame that only swaps buffers
@@ -280,6 +311,16 @@ or loads matrices counts too; M7 gives the exact picture). Every pinned shot ins
 | Days of Ruin | 624-813, 1223-1450 | the battle map |
 | Dual Strike | 612-1120 | not identified |
 | Ecclesia | 103-568 | the intro: not identified |
+
+At M7 every pending shot was re-reviewed (contact sheet `contact-m7.png`) and
+re-pinned, with one exception: Pokémon Diamond's title stays `pending = "M8: ..."`. Dialga is
+recognizable there, but its edges are jagged and speckled blue, which M8 checks against
+GBATEK's rules (texture format, alpha, toon/highlight, AA). Edgeworth's two shots did not
+change. The game keeps BG0 in 3D mode and sends matrix, light and attribute commands every
+frame, but no vertices, so its transparent clear plane shows the 2D picture as before. New at
+M7:
+- `nsmb-play`: the opening cutscene, the World 1 map, the start of 1-1, and the first Goomba;
+- Diamond's overworld (`diamond-save` overworld-room, the player's room in Twinleaf Town).
 
 ### Stand-ins
 

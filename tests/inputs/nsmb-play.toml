@@ -1,0 +1,42 @@
+# New Super Mario Bros.: into World 1-1 (M7). As nsmb.toml to the file select, then file 1, the
+# opening cutscene, the World 1 map, RIGHT and A into 1-1, then Mario walks right to the first Goomba.
+[[step]]
+at = 700
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 960
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1114
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1448
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 1682
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1916
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3450
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 4184
+buttons = ["RIGHT"]
+frames = 4
+[[step]]
+at = 4308
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 5042
+buttons = ["RIGHT"]
+frames = 150
