@@ -159,3 +159,19 @@ frames = 40
 shot = [
     { frame = 40, name = "pass", top = "6aad5f67c92efcaa", bottom = "9326f73867c64a22" },
 ]
+
+# gx3d: the 3D engine's per-frame effects (M8), one page per 40 frames, labelled on the bottom
+# screen. Fog densities and toon/highlight intensities checked numerically against GBATEK, and
+# page 0's edge outlines by pixel count, before pinning. Pages 5-7 (anti-aliasing, polygon size)
+# are pinned at their own M8 steps.
+[[rom]]
+name = "gx3d"
+path = "built/gx3d.nds"
+frames = 200
+shot = [
+    { frame = 30, name = "edge", top = "22dc9790cc3b911c", bottom = "9eadfc52cda49315" },
+    { frame = 70, name = "fog", top = "9f683d1dd401c99f" },
+    { frame = 110, name = "translucency", top = "8be0bc59771b5751" },
+    { frame = 150, name = "toon", top = "e9639e2878eafb24" },
+    { frame = 190, name = "highlight", top = "a4bc4d97536ba8f6" },
+]
