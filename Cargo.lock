@@ -1125,14 +1125,14 @@ dependencies = [
 
 [[package]]
 name = "pear-arm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "pear-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bincode",
  "pear-arm",
@@ -1141,7 +1141,7 @@ dependencies = [
 
 [[package]]
 name = "pear-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pear-core",
  "pear-test",
@@ -1149,7 +1149,7 @@ dependencies = [
 
 [[package]]
 name = "pear-frontend"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "basket-app",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "pear-test"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",

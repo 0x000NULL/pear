@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.1 — unreleased
+
+Speed. Every picture and sound is unchanged from v0.1.0 (the same frame hashes everywhere); the
+same games simply need less time per frame, which is what the iPhone and Android apps need.
+
+- The 3D picture is drawn on other threads while the two CPUs keep running, split into row
+  chunks; on a quad-core desktop that takes it off the frame's critical path.
+- Faster memory access for both CPUs, and a leaner 3D rasterizer.
+- New Super Mario Bros.' worst frames (World 1-1, p99) went from 15.6 ms to 9.9 ms on the
+  desktop it is tested on, and from 16.7 ms to 13.1 ms on an Apple A18 Pro.
+
 ## v0.1.0 — 2026-10-07
 
 The first release of Pear, a Nintendo DS emulator written from scratch in Rust from public
