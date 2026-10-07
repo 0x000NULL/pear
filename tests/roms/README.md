@@ -10,9 +10,30 @@ BlocksDS's CC0 `rom_arm9` makefile), built by `scripts/build-test-roms.sh` into
 
 Both routes give byte-identical ROMs.
 
-Their sources are MIT (see `LICENSE`): the iOS and Android apps may bundle one as a golden ROM.
-A built ROM also contains libnds and BlocksDS's default ARM7 core (zlib licence), whose notices
-must ship with any app that bundles it.
+Their sources are MIT (`LICENSE`), so the iOS and Android apps may bundle a built ROM as a golden
+ROM. A built ROM also contains third-party code, and **`NOTICE` must ship with any app or release
+that carries one.** The build copies `NOTICE` and `LICENSE` beside the ROMs as `NOTICE.txt` and
+`LICENSE.txt`, and every tagged release attaches `hello.nds` with `.sha256`, `.NOTICE.txt` and
+`.LICENSE.txt`.
+
+What a built ROM contains, following BlocksDS's own licence guide (v1.24.0):
+
+| Component | Licence | Notice required |
+|---|---|---|
+| libnds, its FatFs, the ARM7 core `arm7_maxmod.elf` | Zlib (FatFs: its own BSD-like terms) | no |
+| Maxmod (in that ARM7 core) | ISC | yes |
+| crts (crt0, linker scripts) | MPL-2.0 | yes: say where the source is |
+| picolibc 1.8.12 | BSD/MIT-like, per file | yes |
+| libgcc | GPL-3.0 with the GCC Runtime Library Exception | no |
+
+DSWiFi, lwIP, Mbed TLS and LibXM7 are not in these ROMs. BlocksDS's guide says its "default ARM7
+binary" uses DSWiFi, but the `rom_arm9` makefile used here links `arm7_maxmod.elf`. hello.nds is
+byte-identical to a build that names that core, and the core has no DSWiFi or Mbed TLS symbols.
+
+BlocksDS's `arm7_minimal.elf` would drop Maxmod as well. That was tried: every golden and result
+block stays the same except `cart`'s bottom screen, which prints its NitroFS file's offset. But it
+changes hello.nds's bytes, and `hello.nds.sha256` pins those bytes for the apps. Switching is a
+coordinated re-pin, not done.
 
 | ROM | Checks | How pear-test reads it |
 |---|---|---|

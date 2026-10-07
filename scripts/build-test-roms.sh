@@ -26,4 +26,14 @@ for mk in "$HERE"/tests/roms/*/Makefile; do
     cp "$W/$n.nds" "$OUT/"
     rm -rf "$W"
 done
+# the built ROMs' licences ship beside them (tests/roms/README.md)
+cp "$HERE/tests/roms/NOTICE" "$OUT/NOTICE.txt"
+cp "$HERE/tests/roms/LICENSE" "$OUT/LICENSE.txt"
+# hello.nds is the mobile apps' golden ROM: its bytes change only with a coordinated re-pin
+want="$(cat "$HERE/tests/roms/hello.nds.sha256")"
+got="$(sha256sum "$OUT/hello.nds" | cut -d' ' -f1)"
+if [ "$got" != "$want" ]; then
+    echo "hello.nds sha256 $got, pinned $want (tests/roms/hello.nds.sha256): re-pin with the apps" >&2
+    exit 1
+fi
 ls -l "$OUT"
