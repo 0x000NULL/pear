@@ -65,6 +65,7 @@ impl Nds {
             time: 0,
         };
         boot::direct_boot(&mut nds.sys, &mut nds.arm9, &mut nds.arm7);
+        nds.sys.map_changed();
         Ok(nds)
     }
 
@@ -101,6 +102,8 @@ impl Nds {
             self.hblank(line);
             self.run_to(base + ARM7_CYCLES_PER_LINE);
         }
+        // the 3D picture drawn since line 214 (on another thread) is complete between frames
+        self.sys.gpu3d.sync();
         self.frame += 1;
     }
 

@@ -44,6 +44,28 @@ pub struct Gpu3d {
     tex: Vec<u8>,
     #[cfg_attr(feature = "savestate", serde(skip))]
     tpal: Vec<u8>,
+    /// A parameter buffer kept for the next command (no allocation per command).
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    spare: Vec<u32>,
+    /// The renderer's depth and attribute buffers, kept between frames.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    depth: Vec<u32>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    attr: Vec<u32>,
+    /// The frame being drawn on another thread since line 214 (`render`), holding the buffers
+    /// and the polygons until `sync` takes them back.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    job: Option<std::thread::JoinHandle<Job>>,
+}
+
+/// What a render job owns: the polygons, the texture snapshots and the picture's buffers.
+struct Job {
+    polys: Vec<Polygon>,
+    tex: Vec<u8>,
+    tpal: Vec<u8>,
+    frame: Vec<u32>,
+    depth: Vec<u32>,
+    attr: Vec<u32>,
 }
 
 impl Default for Gpu3d {
@@ -62,8 +84,75 @@ impl Default for Gpu3d {
             half: 0,
             tex: Vec::new(),
             tpal: Vec::new(),
+            spare: Vec::new(),
+            depth: Vec::new(),
+            attr: Vec::new(),
+            job: None,
         }
     }
+}
+
+/// Draw a job's polygons into its picture: chunks of `CHUNK` rows dealt round-robin to the
+/// threads (polygons cluster on the screen, so this balances them), each chunk drawn on its own;
+/// a pixel depends only on the ordered polygons, so this gives the same pixels as one pass
+/// (render::Renderer::new).
+fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
+    const CHUNK: usize = 8;
+    j.frame.resize(W * H, 0);
+    j.depth.resize(W * H, 0);
+    j.attr.resize(W * H, 0);
+    let order = render::Renderer::order(&j.polys, manual, regs.dispcnt);
+    let threads = render_threads();
+    let (tex, tpal) = (&j.tex[..], &j.tpal[..]);
+    let mut work: Vec<Vec<_>> = (0..threads).map(|_| Vec::new()).collect();
+    let chunks = j.frame.chunks_mut(CHUNK * W).zip(j.depth.chunks_mut(CHUNK * W)).zip(j.attr.chunks_mut(CHUNK * W));
+    for (k, ((color, depth), attr)) in chunks.enumerate() {
+        work[k % threads].push((k * CHUNK, color, depth, attr));
+    }
+    let order = &order;
+    let run = move |list: Vec<(usize, &mut [u32], &mut [u32], &mut [u32])>| {
+        for (y0, color, depth, attr) in list {
+            let mut r = render::Renderer::new(tex, tpal, regs, y0, color, depth, attr, wbuffer);
+            r.clear();
+            r.draw(order);
+        }
+    };
+    std::thread::scope(|sc| {
+        let mut work = work.into_iter();
+        let first = work.next();
+        for list in work {
+            sc.spawn(move || {
+                performance_cores();
+                run(list)
+            });
+        }
+        if let Some(list) = first {
+            run(list);
+        }
+    });
+}
+
+/// Apple platforms: ask for the performance cores on a render thread, as the frontends do for
+/// the emulation thread (QoS user-interactive). The frame waits for these threads at its end, so
+/// at the default QoS an efficiency core or a preemption would stall the emulation. Elsewhere,
+/// nothing.
+fn performance_cores() {
+    #[cfg(target_vendor = "apple")]
+    {
+        unsafe extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+        const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
+        // SAFETY: plain FFI call on the current thread with constant arguments; a failure only
+        // leaves the default QoS.
+        let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) };
+    }
+}
+
+/// Threads the 3D renderer uses (bands of rows): up to 4, fewer on smaller machines.
+fn render_threads() -> usize {
+    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *N.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4))
 }
 
 impl Gpu3d {
@@ -135,7 +224,12 @@ impl Gpu3d {
                 self.execute(cmd, &[]);
                 continue;
             }
-            let (c, params) = self.cur.get_or_insert_with(|| (cmd, Vec::with_capacity(need)));
+            let spare = &mut self.spare;
+            let (c, params) = self.cur.get_or_insert_with(|| {
+                let mut v = std::mem::take(spare);
+                v.clear();
+                (cmd, v)
+            });
             if *c != cmd {
                 *c = cmd;
                 params.clear();
@@ -144,6 +238,7 @@ impl Gpu3d {
             if params.len() == need {
                 let (c, params) = self.cur.take().unwrap();
                 self.execute(c, &params);
+                self.spare = params;
             }
         }
     }
@@ -158,6 +253,7 @@ impl Gpu3d {
 
     /// Line 192: a pending swap hands the polygons to the rendering engine; the engine resumes.
     pub fn vblank(&mut self) {
+        self.sync();
         if let Some(bits) = self.swap_pending.take() {
             self.render_polys = self.geo.take_polys();
             self.render_bits = self.geo_bits;
@@ -166,14 +262,43 @@ impl Gpu3d {
         }
     }
 
-    /// Line 214: draw the swapped polygons.
+    /// Line 214: draw the swapped polygons. The picture is drawn on another thread from the
+    /// polygons, the texture memory and the rendering registers as they are now (the result
+    /// does not depend on when it is computed); `sync` waits for it, which `Nds::run_frame`
+    /// does at the end of every frame, before anything reads it.
     pub fn render(&mut self, vram: &crate::vram::Vram, io: &crate::io::Io) {
         use crate::vram::Region;
+        self.sync();
         vram.snapshot(Region::TexImage, &mut self.tex);
         vram.snapshot(Region::TexPalette, &mut self.tpal);
-        let mut r = render::Renderer::new(&self.tex, &self.tpal, io, &mut self.frame, self.render_bits & 2 != 0);
-        r.clear();
-        r.draw(&self.render_polys, self.render_bits & 1 != 0);
+        let mut job = Job {
+            polys: std::mem::take(&mut self.render_polys),
+            tex: std::mem::take(&mut self.tex),
+            tpal: std::mem::take(&mut self.tpal),
+            frame: std::mem::take(&mut self.frame),
+            depth: std::mem::take(&mut self.depth),
+            attr: std::mem::take(&mut self.attr),
+        };
+        let regs = render::Regs3d::from_io(io);
+        let (wbuffer, manual) = (self.render_bits & 2 != 0, self.render_bits & 1 != 0);
+        self.job = Some(std::thread::spawn(move || {
+            performance_cores();
+            draw(&mut job, &regs, wbuffer, manual);
+            job
+        }));
+    }
+
+    /// Wait for the frame being drawn (if any) and take its buffers back.
+    pub fn sync(&mut self) {
+        if let Some(h) = self.job.take() {
+            let j = h.join().expect("3D render thread");
+            self.render_polys = j.polys;
+            self.tex = j.tex;
+            self.tpal = j.tpal;
+            self.frame = j.frame;
+            self.depth = j.depth;
+            self.attr = j.attr;
+        }
     }
 
     pub fn fifo_len(&self) -> usize {
@@ -220,8 +345,9 @@ impl Gpu3d {
         }
     }
 
-    /// The 3D picture's line `y` (render::pack pixels).
+    /// The 3D picture's line `y` (render::pack pixels). Not while a frame is being drawn.
     pub fn line(&self, y: usize) -> &[u32] {
+        debug_assert!(self.job.is_none(), "3D picture read while it is being drawn");
         &self.frame[y * W..(y + 1) * W]
     }
 }
