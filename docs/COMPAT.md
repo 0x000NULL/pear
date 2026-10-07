@@ -216,11 +216,12 @@ tests/compat.toml; frame numbers keep counting across the reboot).
 |---|---|---|
 | Pokémon Diamond | 3-byte address (FLASH class, a 1M image) | `diamond-save` (`tests/inputs/diamond-save.toml`): the new-game intro, the trainer named "A", SAVE from the start menu in Twinleaf Town ("Saving a lot of data..."); reboot at frame 14036; the main menu shows CONTINUE, PLAYER A, BADGES 0 (frame 15290, all 2D); Continue, the start menu again (15832). The overworld behind the menus is 3D, so the two in-game shots are pending M7 |
 | New Super Mario Bros. | 2-byte address (a 64K image) | `nsmb-save` (`tests/inputs/nsmb-save.toml`): Minigames, 1 Player, Whack-a-Monty; its high-score table is all zeros (frame 1016); taps sweep the 20 holes until the round ends with 55 points, which enter the table (3500); Quit; reboot at 4200; the same table reads 55 (5216). All 2D |
-| Justice for All | 2-byte address; read at boot (status, then 03h 0000h) | **open.** No write anywhere in the scripted 44690 frames: START and SELECT open no save menu in court or in the office, so the first save comes at the end of Episode 1. Its answers, next-statement arrow and evidence icons are drawn on 3D BG0, so the rest of the trial can only be played blind before M7 |
+| Justice for All | 2-byte address; read at boot (status, then 03h 0000h) | **an M7 exit item** (2026-10-07; held like MKDS). No write anywhere in the scripted 44690 frames: START and SELECT open no save menu in court or in the office, so the first save comes at the end of Episode 1. Its answers, next-statement arrow and evidence icons are drawn on 3D BG0, so the rest of the trial can only be played blind before M7 |
 
 Sizes: the address width settles the image at 0.5K, 64K or 1M, so Diamond's 512K FLASH is saved
 as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K, 256K, 512K,
-1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected.
+1M, 8M) fixes the chip at that size. Exact sizes within a class are not detected; a save-type
+table keyed on the game code is owed before v0.1.0 (PROGRESS, open thread 7).
 
 ### 3D layer use (before M7)
 
