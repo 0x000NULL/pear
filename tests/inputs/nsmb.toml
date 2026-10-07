@@ -1,0 +1,6 @@
+# New Super Mario Bros.: A on "Select a Game" chooses Mario Game; with no more presses the file
+# select fades in and stays.
+[[step]]
+at = 700
+buttons = ["A"]
+frames = 4

@@ -10,6 +10,13 @@ IPC 3, DS MATH 5, WRAM CNT, VRAM CNT, TCM); Pear's own `swi` ROM 21/21 and `hell
 screens (libnds boots on the HLE BIOS). 41 reviewed screenshot goldens (`tests/golden.toml`).
 Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M3).
 
+**Summary (2026-10-07, M3 exit):** both 2D engines complete (BG modes 0-6, OBJs, windows,
+effects, mosaic, master brightness, capture), checked by Pear's own `bg2d`, `obj2d`, `fx2d`,
+`capture` and `cart` ROMs: 63 reviewed screenshot goldens in `tests/golden.toml`. The brief's
+titles render correctly in 2D (see Titles): Phoenix Wright: Justice for All (standing in for
+the first Phoenix Wright) into Episode 1, Pokémon Diamond's title and new-game menus, NSMB's
+menus, Layton's title. 3D is M7: frames that need it are pinned `pending`.
+
 ## Boot
 
 | ROM | Result | Notes |
@@ -143,11 +150,30 @@ DSi-only cartridges (unit code 03h) are refused. DSi-enhanced cartridges (02h) r
 
 ## Titles
 
-Interim exit titles (2026-10-07): stand-ins until the planned titles (Phoenix
-Wright, Pokemon Diamond, NSMB, Mario Kart DS, Metroid Prime Hunters, Layton) are dumped. Read
-only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. Checkpoints (both screens, sha1-checked) in
-`tests/compat.toml`, run by `pear-test/tests/compat.rs`; the first ones were reviewed on a
-contact sheet (at a74c643).
+Read only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. Checkpoints (both screens,
+sha1-checked) in `tests/compat.toml`, run by `pear-test/tests/compat.rs`, pinned after the
+contact sheets of them were reviewed. Every pinned frame is a settled one (no fade or
+typewriter mid-way), so a harmless timing change does not move it.
+
+### The brief's titles
+
+Four of the planned six arrived on 2026-10-07. The first Phoenix
+Wright: Ace Attorney is not in the set, so **Justice for All stands in for it** at the Phoenix
+Wright exits (M3, M4 touch, M5 saves): same engine, the next game. **Mario Kart DS and Metroid
+Prime Hunters are not in the set either: their M7/M8 exits are open, with no substitute;
+the choice is made before M7.**
+
+| Title | Code | sha1 | Result (M3 exit) |
+|---|---|---|---|
+| Phoenix Wright: Ace Attorney: Justice for All (USA) | A2GE | 51ee2dde4adbd112e17780b4e5c8637ce5383418 | title by frame 600 (bottom: the courtroom under the game's own BG2 stripe layer blended at 4/16); the title takes a touch only on its lower half (`tests/inputs/jfa.toml` touches (128,150)); then Episode 1's opening dream: dialogue boxes, translucent text window, sprite and BG art (frames 2190, 3000). Engine A keeps BG0 in 3D mode with a transparent clear colour, so nothing is missing |
+| Pokémon Diamond Version (USA) (Rev 5) | ADAE | a46233d8b79a69ea87aa295a0efad5237d02841e | hung on its title until GXSTAT read an idle geometry engine (see System); now, with `tests/inputs/diamond.toml`, the title (frame 720; its bottom screen is Engine A BG0 in 3D mode with an opaque black clear: black until M7, pinned `pending = "M7: 3D BG0"`), then with no save straight into the new-game intro: Professor Rowan's dialogue, his advice menu and the Touch Screen page (frames 1800, 2400, 2745) |
+| New Super Mario Bros. (USA, Australia) | A2DE | a22713711b5cd58dfbafc9688dadea66c59888ce | "Select a Game" menu by frame 300; with `tests/inputs/nsmb.toml` (A) the file select (frame 960). Starting a file leads into 3D scenes: M7 |
+| Professor Layton and the Curious Village (USA, Australia) | A5FE | dd2841e98b0301831c617e401d8400f7adc394b0 | LEVEL-5 logo by frame 300, title screen by frame 900 |
+
+### Stand-ins
+
+The interim exit titles (2026-10-07) used before the planned titles arrived; they
+stay as extra entries. First checkpoints reviewed at a74c643, deeper ones at 0168823.
 
 | Title | Code | sha1 | Result (M3, cart bus) |
 |---|---|---|---|

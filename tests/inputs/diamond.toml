@@ -1,0 +1,78 @@
+# Pokemon Diamond: A every 120 frames from 600: past the intro to the title screen, then (no
+# save) straight into the new-game intro, Professor Rowan's dialogue and his advice menu.
+[[step]]
+at = 600
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 720
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 840
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 960
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1080
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1200
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1320
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1440
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1560
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1680
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1800
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1920
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2040
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2160
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2280
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2400
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2520
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2640
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2760
+buttons = ["A"]
+frames = 4

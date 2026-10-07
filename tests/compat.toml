@@ -1,8 +1,8 @@
 # Commercial-title checkpoints, run by pear-test/tests/compat.rs from PEAR_ROMS (read only;
 # skipped when unset). sha1 from roms/MANIFEST.txt. A checkpoint is pinned only after review;
 # the PNGs are not committed (game art), PEAR_COMPAT_RECORD=1 writes them to target/compat/.
-# Interim exit titles (2026-10-07) until the planned titles are dumped; they then
-# stay as extra entries. First checkpoints reviewed (contact sheet,
+# The first four entries are the interim exit titles (2026-10-07), kept as extra
+# entries now that the planned titles (at the end) are here. First checkpoints reviewed (contact sheet,
 # a74c643). Deeper checkpoints (frames 1450-1800) reviewed at 0168823.
 # `pending` marks a shot that pins a frame known to be incomplete: it is an expected re-pin at
 # that milestone, whose exit re-reviews the PNG.
@@ -49,4 +49,55 @@ frames = 1800
 shot = [
     { frame = 900, name = "intro", top = "57060385e62c4d75", bottom = "7e74d085c47ebeb2" },
     { frame = 1800, name = "intro-cutscene", top = "57060385e62c4d75", bottom = "81e19e7fed26fc85" },
+]
+
+# The planned titles (2026-10-07). Justice for All stands in for the first Phoenix
+# Wright (not in the set): same engine, the next game. Reviewed
+# (contact sheet, 958a38c); every shot is a settled frame (no fade or typewriter mid-way).
+
+[[title]]
+name = "jfa"
+file = "Phoenix Wright - Ace Attorney - Justice for All (USA).nds"
+sha1 = "51ee2dde4adbd112e17780b4e5c8637ce5383418"
+input = "jfa.toml"
+frames = 3000
+shot = [
+    { frame = 600, name = "title", top = "4be5cc45fdb0fd12", bottom = "a8e693b6ca4a9f82" },
+    { frame = 2190, name = "dream-dialogue", top = "bb6104c15a992f9f", bottom = "a6100413a9851ede" },
+    { frame = 3000, name = "dream-judge", top = "96ccd4bcc4b373d3", bottom = "a6100413a9851ede" },
+]
+
+[[title]]
+name = "diamond"
+file = "Pokemon - Diamond Version (USA) (Rev 5).nds"
+sha1 = "a46233d8b79a69ea87aa295a0efad5237d02841e"
+input = "diamond.toml"
+frames = 2745
+shot = [
+    # The title's bottom screen is Engine A BG0 in 3D mode (opaque black clear): black until M7.
+    { frame = 720, name = "title", top = "7595c1b959e9af91", bottom = "ee804f1480f158cd", pending = "M7: 3D BG0" },
+    { frame = 1800, name = "rowan-intro", top = "7cd81c85dc8c65a9", bottom = "bf13057e534355c2" },
+    { frame = 2400, name = "advice-menu", top = "a729898cad274bd0", bottom = "bf13057e534355c2" },
+    { frame = 2745, name = "touch-screen-info", top = "576f156c409f6625", bottom = "d83bc3f181fcc36f" },
+]
+
+[[title]]
+name = "nsmb"
+file = "New Super Mario Bros. (USA, Australia).nds"
+sha1 = "a22713711b5cd58dfbafc9688dadea66c59888ce"
+input = "nsmb.toml"
+frames = 960
+shot = [
+    { frame = 300, name = "select-a-game", top = "95fa4ed50c475455", bottom = "39be91a5a7fab376" },
+    { frame = 960, name = "file-select", top = "00bb6fc638b5974e", bottom = "d20dd92f12429325" },
+]
+
+[[title]]
+name = "layton"
+file = "Professor Layton and the Curious Village (USA, Australia).nds"
+sha1 = "dd2841e98b0301831c617e401d8400f7adc394b0"
+frames = 900
+shot = [
+    { frame = 300, name = "logo", top = "3976ce8026cf4e40", bottom = "cd6123546f28841d" },
+    { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "72e0ec5b5d8c8924" },
 ]
