@@ -121,12 +121,32 @@ fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
         let mut work = work.into_iter();
         let first = work.next();
         for list in work {
-            sc.spawn(move || run(list));
+            sc.spawn(move || {
+                performance_cores();
+                run(list)
+            });
         }
         if let Some(list) = first {
             run(list);
         }
     });
+}
+
+/// Apple platforms: ask for the performance cores on a render thread, as the frontends do for
+/// the emulation thread (QoS user-interactive). The frame waits for these threads at its end, so
+/// at the default QoS an efficiency core or a preemption would stall the emulation. Elsewhere,
+/// nothing.
+fn performance_cores() {
+    #[cfg(target_vendor = "apple")]
+    {
+        unsafe extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+        const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
+        // SAFETY: plain FFI call on the current thread with constant arguments; a failure only
+        // leaves the default QoS.
+        let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) };
+    }
 }
 
 /// Threads the 3D renderer uses (bands of rows): up to 4, fewer on smaller machines.
@@ -262,6 +282,7 @@ impl Gpu3d {
         let regs = render::Regs3d::from_io(io);
         let (wbuffer, manual) = (self.render_bits & 2 != 0, self.render_bits & 1 != 0);
         self.job = Some(std::thread::spawn(move || {
+            performance_cores();
             draw(&mut job, &regs, wbuffer, manual);
             job
         }));

@@ -93,6 +93,15 @@ exactly these Rust names (`#[repr(C)]`, all `u32`, `screen: [FbScreenRect; 4]`),
 - **(f)** Screen index order is stable, but apps select the touch screen by the touch flag, not
   by index.
 
+**Threads (from v0.1.1).** `fb_pear_run_frame` stays synchronous: everything a frame does
+is finished when it returns. Inside it, the 3D rendering engine's picture (drawn at line 214)
+runs on a worker thread while the CPUs continue, split into row chunks over up to 4 threads,
+and the frame waits for it before returning. The core is still driven from one thread only.
+On Apple platforms the core asks for QoS user-interactive on those render threads itself
+(`pthread_set_qos_class_self_np`); **the app's emulation thread must do the same** (as the
+desktop frontend does), or the frame can stall on an efficiency core. On the A18 Pro this
+threaded 3D brings NSMB 1-1's p99 frame from 16.65 ms to 13.13 ms (PROGRESS, P1).
+
 **DeSmuME `.dsv` import: not done.** IOS asked for `.dsv` saves to restore by stripping the
 emulator's footer. The only acceptable source is a documented description of the file format;
 the descriptions found (fileinfo.com, docs.fileformat.com) say only that a `.dsv` is a raw save
