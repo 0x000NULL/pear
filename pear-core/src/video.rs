@@ -417,6 +417,17 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
     let effect = (bldcnt >> 6) & 3;
     let backdrop = v.bg_pal(0) as u32 | OPAQUE;
 
+    // The BGs on this line in drawing order: by priority, then by number.
+    let mut by_prio = [[0usize; 4]; 4];
+    let mut count = [0usize; 4];
+    for n in 0..4 {
+        if bgs[n].is_some() {
+            let p = (v.reg(8 + 2 * n as u32) & 3) as usize;
+            by_prio[p][count[p]] = n;
+            count[p] += 1;
+        }
+    }
+
     let mut out = [0u32; W];
     for x in 0..W {
         // Window control bits for this pixel: BG0-3, OBJ, effects.
@@ -435,27 +446,35 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
         // The two top-most layers: (colour, layer id 0-3 BG / 4 OBJ / 5 backdrop).
         let mut first: Option<(u32, u8)> = None;
         let mut second: Option<(u32, u8)> = None;
+        // true once both are found
         let mut push = |c: u32, id: u8| {
             if first.is_none() {
                 first = Some((c, id));
-            } else if second.is_none() {
-                second = Some((c, id));
+                false
+            } else {
+                if second.is_none() {
+                    second = Some((c, id));
+                }
+                true
             }
         };
-        for p in 0..4u8 {
-            if ctl & 0x10 != 0 && objs.color[x] & OPAQUE != 0 && objs.prio[x] == p {
-                push(objs.color[x], 4);
+        let mut both = false;
+        for p in 0..4usize {
+            if ctl & 0x10 != 0 && objs.color[x] & OPAQUE != 0 && objs.prio[x] as usize == p {
+                both |= push(objs.color[x], 4);
             }
-            for n in 0..4 {
+            for &n in &by_prio[p][..count[p]] {
                 if ctl & (1 << n) == 0 {
                     continue;
                 }
                 if let Some(l) = &bgs[n]
                     && l[x] & OPAQUE != 0
-                    && (v.reg(8 + 2 * n as u32) & 3) as u8 == p
                 {
-                    push(l[x], n as u8);
+                    both |= push(l[x], n as u8);
                 }
+            }
+            if both {
+                break;
             }
         }
         push(backdrop, 5);
@@ -540,24 +559,34 @@ fn text_bg(v: &View, n: usize, line: usize, dispcnt: u32) -> Line {
     let mem = &v.sys.vram;
     let by = (line + vofs) % h;
     let mut out = [0u32; W];
+    // The map entry and the tile's pixel row, fetched once per tile: 8 pixels at 8 bits
+    // (256 colours) or 4 bits, pixel 0 in the low bits.
+    let (mut cached, mut e, mut row) = (usize::MAX, 0usize, 0u64);
     for (x, px) in out.iter_mut().enumerate() {
         let bx = (x + hofs) % w;
-        let block = (bx / 256) + (by / 256) * (w / 256);
-        let e = mem.read16(region, screen_base + block * 0x800 + ((by % 256) / 8 * 32 + (bx % 256) / 8) * 2) as usize;
-        let tile = e & 0x3FF;
+        if bx / 8 != cached {
+            cached = bx / 8;
+            let block = (bx / 256) + (by / 256) * (w / 256);
+            e = mem.read16(region, screen_base + block * 0x800 + ((by % 256) / 8 * 32 + (bx % 256) / 8) * 2) as usize;
+            let tile = e & 0x3FF;
+            let px_y = if e & 0x800 != 0 { 7 - by % 8 } else { by % 8 };
+            let (base, halfwords) = if c256 { (char_base + tile * 64 + px_y * 8, 4) } else { (char_base + tile * 32 + px_y * 4, 2) };
+            row = 0;
+            for k in 0..halfwords {
+                row |= (mem.read16(region, base + 2 * k) as u64) << (16 * k);
+            }
+        }
         let px_x = if e & 0x400 != 0 { 7 - bx % 8 } else { bx % 8 };
-        let px_y = if e & 0x800 != 0 { 7 - by % 8 } else { by % 8 };
         let pal = e >> 12;
         *px = if c256 {
-            let i = mem.read8(region, char_base + tile * 64 + px_y * 8 + px_x) as usize;
+            let i = ((row >> (8 * px_x)) & 0xFF) as usize;
             match i {
                 0 => 0,
                 _ if ext => v.bg_ext_pal(ext_slot(n, cnt), pal * 256 + i) as u32 | OPAQUE,
                 _ => v.bg_pal(i) as u32 | OPAQUE,
             }
         } else {
-            let b = mem.read8(region, char_base + tile * 32 + px_y * 4 + px_x / 2);
-            let i = if px_x & 1 != 0 { b >> 4 } else { b & 0xF } as usize;
+            let i = ((row >> (4 * px_x)) & 0xF) as usize;
             if i == 0 { 0 } else { v.bg_pal(pal * 16 + i) as u32 | OPAQUE }
         };
     }

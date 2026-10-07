@@ -13,7 +13,7 @@
 //! master volume, bias, clip to 0..3FFh), so the output is the 10-bit DAC value; the host gets
 //! it as `(v - 200h) * 64`.
 //!
-//! The channels are sampled when an output sample is due (every 33513982 / 32768 ARM7 cycles)
+//! The channels are run when an output sample is due (every 33513982 / 32768 ARM7 cycles)
 //! and whenever the CPU touches a sound register; captures take the mixer at the overflow of the
 //! channel 1 / 3 timer. Memory is read and written through [`SoundBus`] (the ARM7's view, no
 //! side effects), so streamed sounds see buffer updates at once.
@@ -311,6 +311,11 @@ impl Sound {
 
     pub fn stop_capture(&mut self, x: usize) {
         self.cap[x].on = false;
+    }
+
+    /// The ARM7 cycle the next output sample is due at.
+    pub fn next_due(&self) -> u64 {
+        due(self.out_n)
     }
 
     /// Output samples made since power-on.

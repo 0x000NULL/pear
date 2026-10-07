@@ -111,7 +111,10 @@ impl Nds {
             self.time = next;
             self.sys.run_timers(Who::Arm9);
             self.sys.run_timers(Who::Arm7);
-            self.sys.sound_sync();
+            // the sound hardware catches up when a sample is due (and on every register access)
+            if self.sys.cycles7 >= self.sys.sound.next_due() {
+                self.sys.sound_sync();
+            }
         }
     }
 

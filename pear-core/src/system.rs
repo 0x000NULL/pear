@@ -719,9 +719,8 @@ impl System {
                     if new & 0x8000 == 0 {
                         self.sound.stop(n);
                     } else if was & 0x8000 == 0 {
-                        let mut snd = std::mem::take(&mut self.sound);
-                        snd.start(n, self);
-                        self.sound = snd;
+                        let mut view = SoundView { mem: &mut self.mem, vram: &mut self.vram, io7: &mut self.io7 };
+                        self.sound.start(n, &mut view);
                     }
                 }
                 if off == 0x508 {
@@ -801,10 +800,8 @@ impl System {
 
     /// Run the sound hardware up to the ARM7's current cycle.
     pub fn sound_sync(&mut self) {
-        let now = self.cycles7;
-        let mut snd = std::mem::take(&mut self.sound);
-        snd.run(now, self);
-        self.sound = snd;
+        let mut view = SoundView { mem: &mut self.mem, vram: &mut self.vram, io7: &mut self.io7 };
+        self.sound.run(self.cycles7, &mut view);
     }
 
     /// The CPU that owns the GBA slot (EXMEMCNT.7: 0 = ARM9, 1 = ARM7); for the other one the
@@ -1016,8 +1013,51 @@ macro_rules! impl_bus {
 impl_bus!(Arm9Bus, Who::Arm9, cycles9, io9);
 impl_bus!(Arm7Bus, Who::Arm7, cycles7, io7);
 
-/// The sound hardware's view: the ARM7's I/O registers and memory, without side effects.
-impl SoundBus for System {
+/// The sound hardware's view: the ARM7's I/O registers and the memory it can reach (main RAM,
+/// shared and ARM7 WRAM, ARM7 VRAM), without side effects. Borrows only those fields, so the
+/// sound state is used in place.
+struct SoundView<'a> {
+    mem: &'a mut Memory,
+    vram: &'a mut Vram,
+    io7: &'a mut Io,
+}
+
+enum SoundLoc {
+    Main(usize),
+    Swram(usize),
+    Wram7(usize),
+    Vram(usize),
+    None,
+}
+
+impl SoundView<'_> {
+    fn loc(&self, addr: u32) -> SoundLoc {
+        match addr >> 24 {
+            0x02 => SoundLoc::Main(addr as usize & (mem::MAIN_RAM_SIZE - 1)),
+            0x03 if addr < 0x0380_0000 => match self.mem.swram7(addr) {
+                Some(o) => SoundLoc::Swram(o),
+                None => SoundLoc::Wram7(addr as usize & (mem::ARM7_WRAM_SIZE - 1)),
+            },
+            0x03 => SoundLoc::Wram7(addr as usize & (mem::ARM7_WRAM_SIZE - 1)),
+            0x06 => {
+                let off = addr as usize & 0x3_FFFF;
+                if self.vram.mapped(Region::Arm7, off) { SoundLoc::Vram(off) } else { SoundLoc::None }
+            }
+            _ => SoundLoc::None,
+        }
+    }
+
+    fn slice(&mut self, l: &SoundLoc) -> Option<(&mut [u8], usize)> {
+        Some(match *l {
+            SoundLoc::Main(o) => (&mut self.mem.main[..], o),
+            SoundLoc::Swram(o) => (&mut self.mem.shared_wram[..], o),
+            SoundLoc::Wram7(o) => (&mut self.mem.arm7_wram[..], o),
+            _ => return None,
+        })
+    }
+}
+
+impl SoundBus for SoundView<'_> {
     fn reg(&self, off: u32) -> u16 {
         self.io7.store16(off)
     }
@@ -1027,17 +1067,19 @@ impl SoundBus for System {
     }
 
     fn read16(&mut self, addr: u32) -> u16 {
-        match self.loc7(addr & !1) {
-            Loc::Vram(r, o) => self.vram.read16(r, o),
-            l => self.slice(l).map_or(0, |(m, o)| mem::rd16(m, o & !1)),
+        let l = self.loc(addr & !1);
+        match l {
+            SoundLoc::Vram(o) => self.vram.read16(Region::Arm7, o),
+            _ => self.slice(&l).map_or(0, |(m, o)| mem::rd16(m, o & !1)),
         }
     }
 
     fn write16(&mut self, addr: u32, v: u16) {
-        match self.loc7(addr & !1) {
-            Loc::Vram(r, o) => self.vram.write16(r, o, v),
-            l => {
-                if let Some((m, o)) = self.slice_mut(l) {
+        let l = self.loc(addr & !1);
+        match l {
+            SoundLoc::Vram(o) => self.vram.write16(Region::Arm7, o, v),
+            _ => {
+                if let Some((m, o)) = self.slice(&l) {
                     mem::wr16(m, o & !1, v)
                 }
             }
@@ -1045,10 +1087,11 @@ impl SoundBus for System {
     }
 
     fn write8(&mut self, addr: u32, v: u8) {
-        match self.loc7(addr) {
-            Loc::Vram(r, o) => self.vram.write8(r, o, v),
-            l => {
-                if let Some((m, o)) = self.slice_mut(l) {
+        let l = self.loc(addr);
+        match l {
+            SoundLoc::Vram(o) => self.vram.write8(Region::Arm7, o, v),
+            _ => {
+                if let Some((m, o)) = self.slice(&l) {
                     mem::wr8(m, o, v)
                 }
             }
