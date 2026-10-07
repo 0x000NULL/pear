@@ -134,6 +134,9 @@ fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
     if regs.dispcnt & (1 << 5) != 0 {
         render::edge_mark(&mut j.frame, &j.depth, &j.attr, regs);
     }
+    if regs.dispcnt & (1 << 7) != 0 {
+        render::fog(&mut j.frame, &j.depth, &j.attr, regs);
+    }
 }
 
 /// Apple platforms: ask for the performance cores on a render thread, as the frontends do for

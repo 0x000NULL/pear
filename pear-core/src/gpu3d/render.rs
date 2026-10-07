@@ -36,6 +36,10 @@ pub struct Regs3d {
     pub toon: [u16; 32],
     /// EDGE_COLOR (4000330h-400033Fh).
     pub edge_color: [u16; 8],
+    /// FOG_COLOR (4000358h), FOG_OFFSET (400035Ch), FOG_TABLE (4000360h-400037Fh).
+    pub fog_color: u32,
+    pub fog_offset: u16,
+    pub fog_table: [u8; 32],
 }
 
 impl Regs3d {
@@ -48,6 +52,9 @@ impl Regs3d {
             clear_ofs: io.store16(0x356),
             toon: std::array::from_fn(|i| io.store16(0x380 + 2 * i as u32)),
             edge_color: std::array::from_fn(|i| io.store16(0x330 + 2 * i as u32)),
+            fog_color: io.store16(0x358) as u32 | (io.store16(0x35A) as u32) << 16,
+            fog_offset: io.store16(0x35C),
+            fog_table: std::array::from_fn(|i| (io.store16(0x360 + (i as u32 & !1)) >> ((i & 1) * 8)) as u8),
         }
     }
 }
@@ -164,6 +171,8 @@ struct Ctx {
     depth_update: bool,
     /// Edge marking is on and the polygon is opaque: its outline pixels are flagged.
     edge_mark: bool,
+    /// POLYGON_ATTR.15 as an attribute-buffer bit (ATTR_FOG or 0).
+    fog: u32,
     /// Texture mapping is on and the polygon has a texture.
     textured: bool,
     fmt: u32,
@@ -192,6 +201,7 @@ impl Ctx {
             depth_equal: attr & (1 << 14) != 0,
             depth_update: attr & (1 << 11) != 0,
             edge_mark: dispcnt & (1 << 5) != 0 && !translucent(p, dispcnt),
+            fog: if attr & (1 << 15) != 0 { ATTR_FOG } else { 0 },
             textured: dispcnt & 1 != 0 && mode != 3 && fmt != 0,
             fmt,
             base: (tex as usize & 0xFFFF) * 8,
@@ -210,6 +220,9 @@ const ATTR_TRANSLUCENT: u32 = 1 << 6;
 const ATTR_STENCIL: u32 = 1 << 15;
 /// An opaque polygon's outline pixel, for edge marking.
 const ATTR_EDGE: u32 = 1 << 16;
+/// The pixel's fog flag: the rear plane's, replaced by an opaque polygon's (POLYGON_ATTR.15),
+/// ANDed with a translucent one's.
+const ATTR_FOG: u32 = 1 << 17;
 
 /// A translucent polygon (drawn after the opaque ones): alpha 1-30, or a translucent texture
 /// format (A3I5, A5I3) with texturing on.
@@ -222,6 +235,55 @@ fn translucent(p: &Polygon, dispcnt: u32) -> bool {
 /// The rear plane's depth for a CLEAR_DEPTH value (GBATEK "DS 3D Rear-Plane").
 fn expand_depth(d: u32) -> u32 {
     (d & 0x7FFF) * 0x200 + ((d & 0x7FFF) + 1) / 0x8000 * 0x1FF
+}
+
+/// Fog (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"), after edge marking:
+/// pixels whose fog flag is set blend towards FOG_COLOR by the density at their depth. The 32
+/// density boundaries are FOG_OFFSET + FOG_STEP * (n + 1) in 15-bit depth units (the depth
+/// buffer's top 15 bits), FOG_STEP = 400h >> DISP3DCNT.8-11. Closer than the first boundary:
+/// density 0's value; beyond the last: density 31's; between two: linear, as
+/// D[n] + (D[n+1] - D[n]) * (depth - B[n]) / FOG_STEP (GBATEK says only "linear interpolated";
+/// the integer form is this implementation's). Density 127 counts as 128. DISP3DCNT.6 blends
+/// the alpha only. Up to the first boundary the fog alpha counts as 31 (GBATEK's "fog glitch").
+pub fn fog(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) {
+    let shift = (regs.dispcnt >> 8) & 15;
+    let step = 0x400u32 >> shift;
+    let offset = (regs.fog_offset & 0x7FFF) as u32;
+    let boundary = |n: u32| offset + step * (n + 1);
+    let dens = |n: usize| -> u32 {
+        let d = (regs.fog_table[n] & 0x7F) as u32;
+        if d == 127 { 128 } else { d }
+    };
+    let fc = regs.fog_color;
+    let frgb = [six(fc), six(fc >> 5), six(fc >> 10)];
+    let falpha = (fc >> 16) & 31;
+    let alpha_only = regs.dispcnt & (1 << 6) != 0;
+    for i in 0..W * H {
+        if attr[i] & ATTR_FOG == 0 {
+            continue;
+        }
+        let z = depth[i] >> 9;
+        let (density, fa) = if z < boundary(0) {
+            (dens(0), 31)
+        } else if z >= boundary(31) || step == 0 {
+            (dens(31), falpha)
+        } else {
+            let n = (z - offset) / step - 1;
+            let n = n.min(30) as usize;
+            let (d0, d1) = (dens(n) as i32, dens(n + 1) as i32);
+            let into = (z - boundary(n as u32)) as i32;
+            ((d0 + (d1 - d0) * into / step as i32) as u32, falpha)
+        };
+        let old = color[i];
+        let mix = |f: u32, o: u32| (f * density + o * (128 - density)) / 128;
+        let a = mix(fa, alpha(old));
+        color[i] = if alpha_only {
+            (old & !(31 << 18)) | a << 18
+        } else {
+            let oc = rgb(old);
+            pack([mix(frgb[0], oc[0]), mix(frgb[1], oc[1]), mix(frgb[2], oc[2])], a)
+        };
+    }
 }
 
 /// Edge marking (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"), after every
@@ -360,7 +422,7 @@ impl<'a> Renderer<'a> {
                     let i = (y - self.y0) * W + x;
                     self.color[i] = pack([six(c), six(c >> 5), six(c >> 10)], if c & 0x8000 != 0 { 31 } else { 0 });
                     self.depth[i] = expand(d);
-                    self.attr[i] = id;
+                    self.attr[i] = id | if d & 0x8000 != 0 { ATTR_FOG } else { 0 };
                 }
             }
         } else {
@@ -368,7 +430,7 @@ impl<'a> Renderer<'a> {
             let d = expand(self.regs.clear_depth as u32);
             self.color.fill(c);
             self.depth.fill(d);
-            self.attr.fill(id);
+            self.attr.fill(id | if cc & 0x8000 != 0 { ATTR_FOG } else { 0 });
         }
     }
 
@@ -512,7 +574,7 @@ impl<'a> Renderer<'a> {
         if a == 31 {
             self.color[i] = pack(c, 31);
             self.depth[i] = depth;
-            self.attr[i] = id | if edge { ATTR_EDGE } else { 0 };
+            self.attr[i] = id | if edge { ATTR_EDGE } else { 0 } | ctx.fog;
         } else {
             let at_ = self.attr[i];
             if at_ & ATTR_TRANSLUCENT != 0 && (at_ >> 8) & 63 == id {
@@ -530,7 +592,7 @@ impl<'a> Renderer<'a> {
             if ctx.depth_update {
                 self.depth[i] = depth;
             }
-            self.attr[i] = (at_ & (63 | ATTR_EDGE)) | ATTR_TRANSLUCENT | id << 8;
+            self.attr[i] = (at_ & (63 | ATTR_EDGE)) | (at_ & ctx.fog) | ATTR_TRANSLUCENT | id << 8;
         }
     }
 
