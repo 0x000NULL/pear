@@ -26,6 +26,7 @@ pub const BANKS: [(usize, usize); 9] = [
 
 /// CPU-visible VRAM regions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub enum Region {
     /// 6000000h, up to 512K.
     BgA,
@@ -72,6 +73,7 @@ const fn region_pages(r: Region) -> usize {
 }
 
 #[derive(Clone, Copy, Default, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 struct Page {
     /// Banks mapped here (bit n = bank n).
     mask: u16,
@@ -80,12 +82,14 @@ struct Page {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 struct Mapping {
     region: Region,
     /// First 16K page in the region.
     page: usize,
 }
 
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Vram {
     pub data: Vec<u8>,
     /// VRAMCNT_A..I as written.

@@ -19,6 +19,8 @@ pub mod nds;
 pub mod rtc;
 pub mod sound;
 pub mod spi;
+#[cfg(feature = "savestate")]
+pub mod state;
 pub mod system;
 pub mod timers;
 pub mod video;

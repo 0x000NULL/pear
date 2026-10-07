@@ -22,7 +22,7 @@ other cores stay where they are (`abi_minor` 0 or 1).
 | `fb_pear_frame_size` (v1.1) | always 256 x 384 |
 | `audio_read` | 48 kHz stereo, resampled from the DS mixer (M6). Until then silence of the exact length: 48000 frames per emulated second |
 | `sram_*` | the cartridge's backup chip (EEPROM / FLASH / FRAM), see "Saves" |
-| `state_*` | Pear's own versioned format, magic `PEAR` (M5). Until then `FB_ERR_STATE` |
+| `state_*` | Pear's own versioned format (`pear-core/src/state.rs`): `PEAR`, version, the cartridge's header CRC, the save chip's size, then the machine; about 5.3 MB. Another game's state, another version's or garbage is `FB_ERR_STATE` and changes nothing |
 
 ## v1.2 additions
 
@@ -80,7 +80,9 @@ exactly these Rust names (`#[repr(C)]`, all `u32`, `screen: [FbScreenRect; 4]`),
   without the save. Once the chip is sized, only a save of exactly that size is accepted
   (`FB_ERR_SAVE` otherwise). DeSmuME `.dsv` files are not handled (see below).
 - **(c) States carry the save.** `state_save` carries the save chip's size and contents, so
-  Continue from `auto.state` is safe (M5).
+  Continue from `auto.state` is safe. With (a): loading a state saved before the chip was sized
+  keeps the live chip (size and contents); a state whose chip has a different settled size is
+  refused with `FB_ERR_STATE`.
 - **(d) Touch and lid are host inputs**, like the `set_input` mask: `state_load` and `reset`
   keep the last value the app set, and the core re-applies it after loading. A loaded state never
   leaves the pen stuck down or the lid in a position the app doesn't show (the app's rewind loads
@@ -118,4 +120,5 @@ rational. v1.2: `abi_minor() == 2`; `screens()` as above (selected by the touch 
 `FbScreenRect` / `FbScreens` sizes and offsets (20 and 84 bytes); touch reaches the `sysio` test
 ROM through `set_touch` and lifts (including off-screen); the lid blackens the frame, keeps the
 audio pace, sets the hinge, and opening restores the picture; reset keeps buttons, pen, lid and
-the save; save sizes per (a) and (b). The state round trip joins at M5.
+the save; save sizes per (a) and (b); the state round trip (fx2d: save at 60, run 60, load, run 60,
+same hash), foreign and garbage states, host inputs after a load, and states with the save size.

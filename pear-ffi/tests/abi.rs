@@ -247,11 +247,86 @@ fn a_game_settles_the_size_once() {
     assert_eq!(unsafe { fb_pear_sram_size(c.0) }, size);
 }
 
-#[test]
-fn states_arrive_in_m5() {
-    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+fn save(c: &Core) -> Vec<u8> {
     let (mut p, mut l) = (null_mut(), 0usize);
-    assert_eq!(unsafe { fb_pear_state_save(c.0, &mut p, &mut l) }, FbStatus::ErrState);
-    let junk = [1u8; 64];
-    assert_eq!(unsafe { fb_pear_state_load(c.0, junk.as_ptr(), junk.len()) }, FbStatus::ErrState);
+    assert_eq!(unsafe { fb_pear_state_save(c.0, &mut p, &mut l) }, FbStatus::Ok);
+    let v = unsafe { std::slice::from_raw_parts(p, l) }.to_vec();
+    unsafe { fb_pear_buffer_free(p, l) };
+    v
+}
+
+fn load(c: &Core, s: &[u8]) -> FbStatus {
+    unsafe { fb_pear_state_load(c.0, s.as_ptr(), s.len()) }
+}
+
+/// CORE-ABI v1.0 test 4: save at frame 60, run 60 and hash, load, run 60, same hash.
+#[test]
+fn state_round_trip() {
+    let Some(c) = Core::open("built/fx2d.nds") else { return skip() };
+    c.frames(60);
+    let s = save(&c);
+    c.frames(60);
+    let want = fnv1a(c.fb());
+    assert_eq!(load(&c, &s), FbStatus::Ok);
+    c.frames(60);
+    assert_eq!(fnv1a(c.fb()), want);
+}
+
+#[test]
+fn foreign_and_garbage_states_are_err_state() {
+    let (Some(a), Some(b)) = (Core::open("built/hello.nds"), Core::open("built/swi.nds")) else { return skip() };
+    a.frames(5);
+    b.frames(5);
+    let sb = save(&b);
+    assert_eq!(load(&a, &sb), FbStatus::ErrState, "another game");
+    assert_eq!(load(&a, &[7u8; 100]), FbStatus::ErrState, "random bytes");
+    let mut sa = save(&a);
+    sa.truncate(sa.len() - 1000);
+    assert_eq!(load(&a, &sa), FbStatus::ErrState, "truncated");
+}
+
+/// Rule (d): a loaded state takes the app's current pen and lid, not the ones it was saved with.
+#[test]
+fn a_loaded_state_takes_the_live_host_inputs() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    unsafe {
+        fb_pear_set_touch(c.0, true, 40, 50);
+        fb_pear_set_lid(c.0, true);
+    }
+    c.frames(3);
+    let s = save(&c);
+    unsafe {
+        fb_pear_set_touch(c.0, false, 0, 0);
+        fb_pear_set_lid(c.0, false);
+    }
+    assert_eq!(load(&c, &s), FbStatus::Ok);
+    assert_eq!(c.nds().sys.spi.touch, None, "the pen stays up");
+    assert!(!c.nds().lid_closed(), "the lid stays open");
+}
+
+/// Rules (a) and (c): the state carries the chip; a state from before the chip was sized keeps
+/// the live chip, so the size never changes once settled.
+#[test]
+fn states_and_the_save_size() {
+    let Some(c) = Core::open("built/hello.nds") else { return skip() };
+    let early = save(&c); // chip unsized
+    let save8k: Vec<u8> = (0..0x2000).map(|i| (i * 3) as u8).collect();
+    let c2 = Core::open("built/hello.nds").unwrap();
+    assert_eq!(unsafe { fb_pear_sram_write(c2.0, save8k.as_ptr(), save8k.len()) }, FbStatus::Ok);
+    c2.frames(2);
+    let sized = save(&c2);
+    assert_eq!(load(&c2, &early), FbStatus::Ok);
+    assert_eq!(unsafe { fb_pear_sram_size(c2.0) }, 0x2000, "size kept");
+    let mut back = vec![0u8; 0x2000];
+    unsafe { fb_pear_sram_read(c2.0, back.as_mut_ptr(), back.len()) };
+    assert_eq!(back, save8k, "and the live contents");
+    // the state carries the chip: an unsized machine takes the state's 8K chip
+    assert_eq!(load(&c, &sized), FbStatus::Ok);
+    assert_eq!(unsafe { fb_pear_sram_size(c.0) }, 0x2000);
+    // another size is refused
+    let c3 = Core::open("built/hello.nds").unwrap();
+    let small = vec![0u8; 0x200];
+    assert_eq!(unsafe { fb_pear_sram_write(c3.0, small.as_ptr(), small.len()) }, FbStatus::Ok);
+    assert_eq!(load(&c3, &sized), FbStatus::ErrState);
+    assert_eq!(unsafe { fb_pear_sram_size(c3.0) }, 0x200);
 }

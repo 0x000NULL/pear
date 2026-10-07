@@ -8,6 +8,7 @@ pub const HEADER_RAM_LEN: usize = 0x170;
 
 /// One boot binary (the ARM9 or ARM7 program loaded by the firmware).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct BootBinary {
     pub rom_offset: u32,
     pub entry: u32,
@@ -18,6 +19,7 @@ pub struct BootBinary {
 /// What the first 2K of the secure area holds, which decides whether direct boot can run the
 /// ARM9 binary without the BIOS-derived KEY1 tables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub enum SecureArea {
     /// ARM9 rom_offset >= 8000h: the cartridge has no secure area.
     None,
@@ -37,6 +39,7 @@ pub enum SecureArea {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Header {
     pub title: String,
     pub gamecode: [u8; 4],

@@ -17,6 +17,7 @@ pub const IRQ_UNFOLD: u32 = 1 << 22;
 const STORE: usize = 0x2000;
 
 /// The I/O state one CPU owns.
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Io {
     pub dispstat: u16,
     pub ime: u32,

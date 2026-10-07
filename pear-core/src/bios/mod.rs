@@ -27,6 +27,7 @@ use pear_arm::Regs;
 
 /// Per-CPU HLE state.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Hle {
     /// An IntrWait is in progress (r15 was rewound to the SWI).
     pub waiting: bool,
@@ -43,6 +44,7 @@ impl Hle {
 
 /// Which callback a session is waiting for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 enum Stage {
     Open,
     Data,
@@ -50,6 +52,7 @@ enum Stage {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Session {
     kind: u32,
     stage: Stage,

@@ -12,11 +12,11 @@
 //! The frame is the two screens stacked, 256 x 384 RGBA8888 (top in rows 0-191), converted here
 //! once per frame into a buffer whose pointer never moves. Buttons, touch and lid are host
 //! inputs: the core keeps the last values the app set and re-applies them after a reset (and,
-//! from M5, after a state load), so a loaded state never leaves the pen down or the lid in a
+//! after a state load), so a loaded state never leaves the pen down or the lid in a
 //! position the app doesn't show.
 //!
 //! Until M6 the core makes no sound: `fb_pear_audio_read` yields silence of the exact length
-//! (48 kHz for the emulated time). Until M5 there are no save states (`FB_ERR_STATE`).
+//! (48 kHz for the emulated time).
 //!
 //! # Safety
 //!
@@ -175,6 +175,29 @@ impl FbCore {
         self.nds = nds;
         self.apply_host_inputs();
         self.convert_frame();
+    }
+
+    fn load_state(&mut self, data: &[u8]) -> FbStatus {
+        let live = self.nds.sys.cartbus.backup.size();
+        let Some(saved) = pear_core::state::backup_size_of(data) else { return FbStatus::ErrState };
+        if live != 0 && saved != 0 && saved != live {
+            return FbStatus::ErrState;
+        }
+        let keep = (live != 0 && saved == 0).then(|| self.nds.sys.cartbus.backup.clone());
+        if self.nds.load_state(data).is_err() {
+            return FbStatus::ErrState;
+        }
+        if let Some(mut b) = keep {
+            b.deselect();
+            self.nds.sys.cartbus.backup = b;
+        }
+        self.nds.sys.cartbus.backup.dirty = false;
+        // Audio queued before the load belongs to the old timeline.
+        self.audio.clear();
+        self.audio_acc = 0;
+        self.apply_host_inputs();
+        self.convert_frame();
+        FbStatus::Ok
     }
 
     fn convert_frame(&mut self) {
@@ -520,25 +543,34 @@ pub unsafe extern "C" fn fb_pear_sram_dirty(core: *const FbCore) -> bool {
 }
 
 /// Pear's own versioned state (magic `PEAR`), carrying the save chip's size and contents, so
-/// Continue from an auto state is safe. Arrives in M5: `FB_ERR_STATE` until then.
+/// Continue from an auto state is safe. Free it with `fb_pear_buffer_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fb_pear_state_save(core: *mut FbCore, out: *mut *mut u8, out_len: *mut usize) -> FbStatus {
     let dead = unsafe { dead_status(core) };
     if out.is_null() || out_len.is_null() {
         return unsafe { bad_arg(core) };
     }
-    unsafe { with_mut(core, dead, |_| FbStatus::ErrState) }
+    unsafe {
+        with_mut(core, dead, |c| {
+            let buf = c.nds.save_state().into_boxed_slice();
+            *out_len = buf.len();
+            *out = Box::into_raw(buf).cast::<u8>();
+            FbStatus::Ok
+        })
+    }
 }
 
-/// See `fb_pear_state_save`. After a load the core re-applies the host inputs (buttons, pen,
-/// lid). Arrives in M5: `FB_ERR_STATE` until then.
+/// See `fb_pear_state_save`. A state from another game or version, or garbage, is
+/// `FB_ERR_STATE` and changes nothing. After a load the core re-applies the host inputs
+/// (buttons, pen, lid). The save size never changes once settled (rule a): a state saved before
+/// the chip was sized keeps the live chip, and one whose chip has another size is refused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fb_pear_state_load(core: *mut FbCore, data: *const u8, len: usize) -> FbStatus {
     let dead = unsafe { dead_status(core) };
-    if unsafe { bytes(data, len) }.is_none() {
+    let Some(data) = (unsafe { bytes(data, len) }) else {
         return unsafe { bad_arg(core) };
-    }
-    unsafe { with_mut(core, dead, |_| FbStatus::ErrState) }
+    };
+    unsafe { with_mut(core, dead, |c| c.load_state(data)) }
 }
 
 #[unsafe(no_mangle)]

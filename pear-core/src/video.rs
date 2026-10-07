@@ -30,6 +30,7 @@ const OPAQUE: u32 = 1 << 31;
 
 /// Per-engine state that is not in the I/O registers.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Engine {
     /// Internal affine reference points of BG2 / BG3 (28-bit signed, 8 fractional bits).
     ref_x: [i32; 2],
@@ -43,6 +44,7 @@ pub struct Engine {
 }
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Video {
     pub engines: [Engine; 2],
     /// Capture runs this frame (enabled at line 0).

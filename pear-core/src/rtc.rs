@@ -12,6 +12,7 @@
 pub const DEFAULT_BASE: i64 = 1_767_225_600;
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rtc {
     /// Unix seconds at power-on (emulated time 0).
     pub base: i64,

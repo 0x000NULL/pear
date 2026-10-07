@@ -14,6 +14,7 @@ pub const IRQ_SPI: u32 = 1 << 23;
 const FLASH_ID: [u8; 3] = [0x20, 0x40, 0x12];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 enum FlashCmd {
     #[default]
     None,
@@ -31,6 +32,7 @@ enum FlashCmd {
 }
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 struct Flash {
     cmd: FlashCmd,
     addr: u32,
@@ -41,6 +43,7 @@ struct Flash {
 }
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 struct PowerMan {
     /// The index byte of the current access (bit 7 = read), once received.
     index: Option<u8>,
@@ -49,12 +52,14 @@ struct PowerMan {
 }
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 struct Tsc {
     /// Reply bits still to shift out, MSB first (the dummy bit, then the conversion result).
     out: u16,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Spi {
     pub cnt: u16,
     pub data: u8,

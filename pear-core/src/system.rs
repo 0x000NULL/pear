@@ -61,10 +61,14 @@ const FIFO_RECV: u32 = 0x0410_0000;
 /// Gamecard bus data in.
 const CART_DATA: u32 = 0x0410_0010;
 
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct System {
     pub mem: Memory,
     pub vram: Vram,
+    /// Our own BIOS images: built at power-on, not part of a save state.
+    #[cfg_attr(feature = "savestate", serde(skip))]
     pub bios9: Vec<u8>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
     pub bios7: Vec<u8>,
     pub io9: Io,
     pub io7: Io,

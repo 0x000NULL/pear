@@ -9,6 +9,7 @@
 
 /// Start timings, unified over both CPUs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub enum Timing {
     Immediate,
     VBlank,

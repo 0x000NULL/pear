@@ -40,7 +40,10 @@ impl From<HeaderError> for CartError {
     }
 }
 
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Cart {
+    /// The image: not part of a save state (the live machine keeps its own).
+    #[cfg_attr(feature = "savestate", serde(skip))]
     pub rom: Vec<u8>,
     pub header: Header,
     pub secure: SecureArea,

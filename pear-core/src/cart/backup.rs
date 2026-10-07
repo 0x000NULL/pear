@@ -18,6 +18,7 @@
 //! grows or shrinks, so a host can size its save file once ([`Backup::size`]).
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 enum State {
     #[default]
     Idle,
@@ -32,6 +33,7 @@ enum State {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Backup {
     /// The memory, grown to the largest size the detected address width implies.
     pub data: Vec<u8>,

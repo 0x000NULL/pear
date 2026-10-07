@@ -14,6 +14,7 @@ use super::backup::Backup;
 pub const IRQ_CART_DONE: u32 = 1 << 19;
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct CartBus {
     pub romctrl: u32,
     pub cmd: [u8; 8],
@@ -25,6 +26,7 @@ pub struct CartBus {
     /// AUXSPIDATA: the byte received by the last backup transfer.
     pub io_store_aux: u8,
     /// Debugging aid: when Some, every started command is appended (see examples/cartlog.rs).
+    #[cfg_attr(feature = "savestate", serde(skip))]
     pub log: Option<Vec<String>>,
 }
 

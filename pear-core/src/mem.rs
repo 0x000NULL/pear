@@ -35,6 +35,7 @@ pub fn wr32(m: &mut [u8], o: usize, v: u32) {
     m[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
 
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Memory {
     pub main: Vec<u8>,
     pub shared_wram: Vec<u8>,

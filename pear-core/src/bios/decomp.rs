@@ -18,6 +18,7 @@ pub trait Mem {
 
 /// What a decoder wants next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub enum Need {
     Byte,
     Word,
@@ -26,6 +27,7 @@ pub enum Need {
 
 /// Destination writer (8- or 16-bit units).
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Writer {
     pub addr: u32,
     pub wide: bool,
@@ -68,6 +70,7 @@ impl Writer {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub enum Decoder {
     Lz77(Lz77),
     Rle(Rle),
@@ -123,6 +126,7 @@ impl Decoder {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Lz77 {
     out: Writer,
     left: u32,
@@ -168,6 +172,7 @@ impl Lz77 {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rle {
     out: Writer,
     left: u32,
@@ -200,6 +205,7 @@ impl Rle {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Huff {
     out: Writer,
     left: u32,
