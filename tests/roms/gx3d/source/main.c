@@ -13,6 +13,8 @@
 //   5 anti-aliasing: an opaque and a translucent triangle with sloped edges
 //   6 polygon size: small opaque squares, neither edge marking nor anti-aliasing
 //   7 polygon size with edge marking on (rear plane and polygons the same ID: no edge colour)
+//   8 translucent depth updates (POLYGON_ATTR.11) over a transparent rear plane
+//   9 alpha blending off: translucent polygons overwrite, drawn small
 #include "pear2d.h"
 
 #define DISP3DCNT R16(0x04000060)
@@ -39,6 +41,7 @@
 // POLYGON_ATTR: both faces shown, alpha, polygon ID, mode (0 modulation, 2 toon/highlight)
 #define ATTR(alpha, id, mode) (0xC0 | (mode) << 4 | (alpha) << 16 | (id) << 24)
 #define ATTR_FOG (1 << 15)
+#define ATTR_DEPTH (1 << 11) // translucent pixels set the depth buffer
 
 static void vtx(int px, int py, int z)
 {
@@ -119,6 +122,15 @@ static void scene_translucent(void)
     quad(64, 64, 160, 160, 0, col15(0, 31, 0), ATTR(16, 2, 0));    // green, ID 2: blends twice
     quad(168, 16, 232, 96, 0, col15(31, 31, 0), ATTR(16, 3, 0));   // yellow, ID 3
     quad(200, 56, 248, 176, 0, col15(31, 31, 0), ATTR(16, 3, 0));  // yellow, ID 3: once
+}
+
+static void scene_trans_depth(void)
+{
+    // the near red quad first in Y order (bottom 80 < 100), the far green one after
+    quad(20, 20, 110, 80, -2048, col15(31, 0, 0), ATTR(16, 5, 0) | ATTR_DEPTH);
+    quad(60, 40, 150, 100, 0, col15(0, 31, 0), ATTR(16, 6, 0));
+    quad(20, 110, 110, 170, -2048, col15(31, 0, 0), ATTR(16, 5, 0));
+    quad(60, 130, 150, 190, 0, col15(0, 31, 0), ATTR(16, 6, 0));
 }
 
 static void scene_toon(void)
@@ -292,10 +304,40 @@ int main(void)
           "right edges stay excluded).");
     run_page(scene_size, PAGE_FRAMES);
 
+    rear(col15(0, 0, 0), 0, 0);
+    CLEAR_COLOR = 0; // transparent rear plane (alpha 0): the 2D backdrop shows through
+    DISP3DCNT = 0x0008;
+    label("PAGE 8: TRANSLUCENT DEPTH",
+          "Transparent rear plane, alpha\n"
+          "16 quads. Red is nearer and\n"
+          "drawn first, so over the rear\n"
+          "it is written unblended (old\n"
+          "alpha 0). Green lies behind.\n"
+          "Top: red sets depth (attr\n"
+          "bit 11), so green is hidden\n"
+          "where they overlap. Bottom:\n"
+          "red keeps the old depth, so\n"
+          "green blends over red there.");
+    run_page(scene_trans_depth, PAGE_FRAMES);
+
+    rear(col15(8, 8, 8), 0, 0);
+    DISP3DCNT = 0;
+    label("PAGE 9: BLENDING OFF",
+          "Alpha blending off (DISP3DCNT\n"
+          "bit 3): translucent quads\n"
+          "overwrite, unblended, and are\n"
+          "drawn small. Red (ID 1) then\n"
+          "green (ID 2): green replaces\n"
+          "red in the overlap. Yellow\n"
+          "pair: flat yellow. Red spans\n"
+          "rows 15-110: small (full size\n"
+          "would add row 111).");
+    run_page(scene_translucent, PAGE_FRAMES);
+
     while (1)
     {
         begin_scene();
-        scene_size();
+        scene_translucent();
         SWAP_BUFFERS = 0;
         swiWaitForVBlank();
     }

@@ -198,6 +198,20 @@ Swapping the model means changing those two functions only. How the coverage is 
 
 gx3d page 5 has three subjects: an opaque triangle, a translucent one (not anti-aliased), and a square of two triangles whose shared diagonal must show no seam. Every pinned hash of a title that enables AA depends on this model: NSMB, Diamond, Layton, Dual Strike and JFA.
 
+**Translucency (M8).** Checked against GBATEK "Alpha-Blending (Polygon vs FrameBuffer)"; no renderer change was needed.
+- **Blend:** (poly·(a+1) + fb·(31−a))/32 per channel; the framebuffer alpha becomes max(poly, fb).
+- **Bypasses:** the polygon overwrites with its own RGBA when blending is off (DISP3DCNT.3), when the pixel is opaque, or when the framebuffer alpha is 0 (a transparent rear plane).
+- **Never drawn:** alpha-0 texels, and pixels already holding a translucent pixel of the same polygon ID.
+- **Depth:** a translucent pixel sets depth only when POLYGON_ATTR.11 is set, and its fog flag is ANDed in.
+- **Polygon size:** with blending off, translucent polygons are drawn small.
+
+gx3d checks each rule on its own page:
+- page 2: the ID rule, with blending on;
+- page 8: depth updates over a transparent rear plane. The overlap blend measures (117,134,0) on screen, from 6-bit (29,33,0), as the formula predicts;
+- page 9: blending off, overwritten and small.
+
+GBATEK does not give auto-sort's key. Pear sorts translucent polygons by their bottom vertex, then their top one, unless SWAP_BUFFERS.0 asks for manual order. Opaque polygons are always sorted the same way. That key is an assumption, with no hardware reference.
+
 Not yet (M8): exact fill and edge rules, the clear image,
 command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
 
