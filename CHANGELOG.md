@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.0 — unreleased
+## v0.2.0 — 2026-10-08
 
 3D accuracy (milestone M8). The 3D picture now has the hardware's per-frame effects, each checked
 against GBATEK on a new test ROM (`gx3d`, one page per effect) and on the titles listed in
