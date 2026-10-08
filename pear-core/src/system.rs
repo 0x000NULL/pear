@@ -121,6 +121,18 @@ pub struct System {
     /// ARM7 read, ARM7 write]. Rebuilt on demand; flushed whenever the memory map changes.
     #[cfg_attr(feature = "savestate", serde(skip))]
     tlb: [Tlb; 4],
+    /// Each CPU's code page (see `fetch`): [ARM9, ARM7].
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    code: [CodePage; 2],
+}
+
+/// The 16K page a CPU last fetched an opcode from, when it is plain memory (a `Tlb` read
+/// translation, copied): kind 0 = none, so a zeroed one is empty.
+#[derive(Clone, Copy, Default)]
+struct CodePage {
+    page: u32,
+    kind: u8,
+    base: u32,
 }
 
 /// A direct-mapped cache of 16K-page translations for the CPUs' accesses to plain memory (main
@@ -186,12 +198,14 @@ impl System {
             halted7: false,
             halted9: false,
             tlb: Default::default(),
+            code: Default::default(),
         }
     }
 
     /// The memory map changed (CP15 TCM settings or WRAMCNT): drop every cached translation.
     pub fn map_changed(&mut self) {
         self.tlb = Default::default();
+        self.code = Default::default();
     }
 
     /// The plain-memory translation of the page holding `addr` for `who` (`write`: the write
@@ -409,6 +423,30 @@ impl System {
             };
         }
         self.read_ex(who, addr, size, true)
+    }
+
+    /// An opcode fetch of `size` (2, 4) bytes at an aligned `addr`: `read`, with the CPU's
+    /// current code page kept aside so that the next fetches from it skip the translation
+    /// cache's lookup. The page holds the same translation `read` would use, and is dropped
+    /// with it (`map_changed`); its bytes are read at fetch time, so writes need no check.
+    #[inline(always)]
+    pub fn fetch(&mut self, who: Who, addr: u32, size: u32) -> u32 {
+        let c = self.code[who.index()];
+        if c.page == addr >> 14 && c.kind != 0 {
+            let m = self.plain_mem(c.kind);
+            let o = c.base as usize + (addr & 0x3FFF) as usize;
+            return if size == 4 { mem::rd32(m, o) } else { mem::rd16(m, o) as u32 };
+        }
+        self.fetch_miss(who, addr, size)
+    }
+
+    #[inline(never)]
+    fn fetch_miss(&mut self, who: Who, addr: u32, size: u32) -> u32 {
+        self.code[who.index()] = match self.plain(who, addr, false) {
+            Some((kind, o)) => CodePage { page: addr >> 14, kind, base: (o - (addr & 0x3FFF) as usize) as u32 },
+            None => CodePage::default(),
+        };
+        self.read(who, addr, size)
     }
 
     /// Write `size` bytes of `v` at an aligned `addr` as `who`'s CPU sees it.
@@ -1172,12 +1210,12 @@ macro_rules! impl_bus {
             #[inline]
             fn fetch16(&mut self, addr: u32, _a: Access) -> u16 {
                 self.sys.$clock += 1;
-                self.sys.read($who, addr & !1, 2) as u16
+                self.sys.fetch($who, addr & !1, 2) as u16
             }
             #[inline]
             fn fetch32(&mut self, addr: u32, _a: Access) -> u32 {
                 self.sys.$clock += 1;
-                self.sys.read($who, addr & !3, 4)
+                self.sys.fetch($who, addr & !3, 4)
             }
             #[inline]
             fn idle(&mut self, cycles: u32) {

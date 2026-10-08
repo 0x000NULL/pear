@@ -20,7 +20,8 @@ pub fn rd16(m: &[u8], o: usize) -> u16 {
 }
 #[inline]
 pub fn rd32(m: &[u8], o: usize) -> u32 {
-    u32::from_le_bytes([m[o], m[o + 1], m[o + 2], m[o + 3]])
+    // one bounds check for the four bytes
+    u32::from_le_bytes(m[o..o + 4].try_into().unwrap())
 }
 #[inline]
 pub fn wr8(m: &mut [u8], o: usize, v: u8) {
