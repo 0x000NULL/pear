@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0 — unreleased
+## v1.0.0 — 2026-10-08
 
 - Faster on every platform, with identical pictures: instruction fetches skip the memory map's
   lookup, the 2D engines composite each line with less work, and VRAM reads no longer divide.
