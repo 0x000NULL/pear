@@ -273,7 +273,7 @@ const ATTR_MARKED: u32 = 1 << 24;
 /// bottom are its flat edges there, never row crossings; a full-size polygon's bottom row and
 /// the pixels round its corners lie beyond it). `orient` is the sign of the polygon's winding.
 /// The model is this function, `aa_reach` and `aa_marked_coverage`: swap them to change it.
-fn aa_coverage(v: &[Vertex], bounds: [usize; 2], orient: f64, px: f64, py: f64) -> u32 {
+fn aa_coverage(v: &[Vertex], bounds: [usize; 2], shape: &AaShape, px: f64, py: f64) -> u32 {
     let edge = |i: usize| (&v[i], &v[(i + 1) % v.len()]);
     let mut cov = 1.0f64;
     // an edge on the screen's right or bottom border is where clipping cut the polygon, not one
@@ -285,12 +285,10 @@ fn aa_coverage(v: &[Vertex], bounds: [usize; 2], orient: f64, px: f64, py: f64) 
         if l1 == 0.0 || (a.x >= right && b.x >= right) {
             continue;
         }
-        let inside = (dx * (py - a.y as f64) - dy * (px - a.x as f64)) * orient / l1;
+        let inside = (dx * (py - a.y as f64) - dy * (px - a.x as f64)) * shape.orient / l1;
         cov = cov.min(0.5 + inside);
     }
-    let (xs, ys) = (v.iter().map(|v| v.x as f64), v.iter().map(|v| v.y as f64));
-    let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
-    let (y0, y1) = (ys.clone().fold(f64::MAX, f64::min), ys.fold(f64::MIN, f64::max));
+    let [x0, x1, y0, y1] = shape.bbox;
     cov = cov.min(0.5 + (px - x0)).min(0.5 + (py - y0));
     if x1 < right as f64 {
         cov = cov.min(0.5 + (x1 - px));
@@ -316,6 +314,22 @@ fn aa_marked_coverage(_cov: u32) -> u32 {
 fn aa_reach(a: &Vertex, b: &Vertex) -> f64 {
     let (dx, dy) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
     if dy == 0.0 { 0.5 } else { 0.5 * (dx.abs() + dy.abs()) / dy.abs() }
+}
+
+/// What `aa_coverage` needs of a whole polygon, worked out once per polygon: the sign of its
+/// winding (so it knows the inside) and its bounding box (x0, x1, y0, y1).
+struct AaShape {
+    orient: f64,
+    bbox: [f64; 4],
+}
+
+impl AaShape {
+    fn new(v: &[Vertex]) -> AaShape {
+        let (xs, ys) = (v.iter().map(|v| v.x as f64), v.iter().map(|v| v.y as f64));
+        let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
+        let (y0, y1) = (ys.clone().fold(f64::MAX, f64::min), ys.fold(f64::MIN, f64::max));
+        AaShape { orient: winding(v), bbox: [x0, x1, y0, y1] }
+    }
 }
 
 /// The sign of a polygon's winding (shoelace), so that `aa_coverage` knows its inside.
@@ -628,7 +642,7 @@ impl<'a> Renderer<'a> {
             *d = Interp::at(s);
         }
         let mut covered = 0;
-        let orient = if ctx.aa { winding(v) } else { 1.0 };
+        let shape = if ctx.aa { AaShape::new(v) } else { AaShape { orient: 1.0, bbox: [0.0; 4] } };
         for y in ymin..ymax {
             let Some((xl, xr, x0, x1, il, ir)) = span(v, y, ctx.full) else { continue };
             let lerp = |(i, t): (usize, f64)| Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
@@ -668,7 +682,12 @@ impl<'a> Renderer<'a> {
                 }
                 let outline = outlined
                     && (x <= x0 || x >= x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
-                let cov = if ctx.aa && outline { aa_coverage(v, bounds, orient, x as f64 + 0.5, y as f64 + 0.5) } else { 31 };
+                let cov = if ctx.aa && outline { aa_coverage(v, bounds, &shape, x as f64 + 0.5, y as f64 + 0.5) } else { 31 };
+                // an uncovered pixel matters only as the colour behind an anti-aliased edge
+                // (`pixel`), so where there is none it is skipped before any sampling
+                if cov == 0 && ctx.mode != 3 && self.attr[row + x as usize] & ATTR_AA == 0 {
+                    continue;
+                }
                 self.pixel(ctx, row + x as usize, &al, &d, t, ctx.edge_mark && outline, cov);
             }
             covered += (x1 - x0).max(0) as usize;
@@ -917,7 +936,7 @@ mod tests {
         // the coverage a polygon's fill gives a pixel, from its row's bounding edges
         let cov = |v: &[Vertex], px: f64, py: f64| {
             let (_, _, _, _, il, ir) = span(v, py as i32, true).unwrap();
-            aa_coverage(v, [il.0, ir.0], winding(v), px, py)
+            aa_coverage(v, [il.0, ir.0], &AaShape::new(v), px, py)
         };
         let sq = [at(10, 10), at(10, 20), at(20, 20), at(20, 10)];
         assert_eq!(cov(&sq, 15.5, 15.5), 31);
