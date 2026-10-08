@@ -381,8 +381,8 @@ tests/compat.toml; frame numbers keep counting across the reboot).
 | Justice for All | 2-byte address; read at boot (status, then 03h 0000h) | **persists (M7)**: `jfa-save` plays Episode 1 (blind, with M7's visible buttons) to the first save the game offers at "To be continued." (SAVE: Yes; 0xB748 bytes written by frame 79574), powers off at 80000, and after the reboot the title offers Continue, which resumes in Defendant Lobby No. 1. There is no save menu in court or in the office before that (START and SELECT open none) |
 
 Mario Kart DS, Metroid Prime Hunters and the first Phoenix Wright all read with a 3-byte address
-(the 128K EEPROM / FLASH class, a 1M image); Hunters saves a new file at once ("Saving to the
-game card"). Their saves are not yet checked across a reboot.
+(the 128K EEPROM / FLASH class, a 1M image), and each save persists across a reboot (M9:
+`mkds-save`, `mph-save`, `pw1-save`; see their sections under "Per game").
 
 Sizes: the address width settles the image at 0.5K, 64K or 1M, so Diamond's 512K FLASH is saved
 as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K, 256K, 512K,
@@ -463,8 +463,17 @@ checkpoint beside JFA's (same engine).
   point moves so each choice lands on its answer (the defendant, Larry Butz: "Correct."; the
   victim, Cindy Stone; the cause, a blunt object) to "You've answered all my questions" (19520),
   Payne's opening, Butz on the stand (25100) and his first choice (28000).
-- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Not checked across a
-  reboot.
+- `pw1-save` (`pw1-save.toml`, touches only): Episode 1 played to its end. Three
+  cross-examinations won by presenting evidence (the Autopsy Report on "It was 1:00 PM", the
+  Blackout Record on "probably coming from the television", the Thinker on "the murder weapon"),
+  "Try sounding the clock", the Passport for the slow clock, the verdict, the Thinker for Mia;
+  "Save cleared stage data up to this point?" Yes (save-prompt 100000); power-off at 101500; the
+  title offers Continue (102250); LOAD reads "Turnabout Sisters, Day 1 - Investigation" (103300);
+  From chapter start, Episode 2 begins (104300). No penalties on the way.
+- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Persists (M9).
+- START did nothing in court (tried during the judge's questions), although the save prompt says
+  "Press START at anytime during the game to save your data"; not checked outside court. The
+  end-of-episode save works.
 
 ### Pokémon Diamond Version (USA) (Rev 5)
 
@@ -513,8 +522,10 @@ supplied 2026-10-08 and checked in M9.
   (3200), then A held: racing in 5th with the standings and the course map on the bottom screen
   (3600), 7th by the wall and the Bullet Bill banner (3900). The race shots are moving frames,
   so a timing change moves them.
-- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Not checked across a
-  reboot.
+- `mkds-save` (`mkds-save.toml`): the first-run setup (the nickname confirmed twice, no emblem),
+  which the game saves (menu-after-setup 1100); power-off at 1200; the menu again (1800), and A
+  goes straight to Select Mode (2000), where a fresh chip asks for the nickname.
+- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Persists (M9).
 - Unverified against hardware, no change made: the empty item box's interior is solid black,
   and during the intro the bottom screen shows a dark close-up of the track.
 - On the v1.0 hand-play list: Nintendo WFC settings changed, quit, reopened (the firmware
@@ -530,8 +541,10 @@ supplied 2026-10-08 and checked in M9.
   nothing), START skips the landing, Samus in 3D beside the ship (7540); UP walks into the first
   room with the visor HUD (8220), the scan visor tutorial's OK, a stylus drag to look and L
   fires, with its muzzle flash (8404). The play shots are moving frames.
-- Save chip: 3-byte address (a 1M image); the new file is written to the card at once ("Saving
-  to the game card"). Not checked across a reboot.
+- `mph-save` (`mph-save.toml`): file A created and written to the card at once ("Saving to the
+  game card"; file-created 3400); power-off at 3600; the same path again to the file select,
+  where file A is listed (6550), and opened into its briefing (7300). Moving frames.
+- Save chip: 3-byte address (a 1M image). Persists (M9).
 
 ### Ace Attorney Investigations: Miles Edgeworth (USA)
 

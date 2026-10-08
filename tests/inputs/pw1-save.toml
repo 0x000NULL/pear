@@ -1,0 +1,276 @@
+# Phoenix Wright: Ace Attorney (the first game): Episode 1 played to its end by touch, its save,
+# a reboot, and Continue (M9, beside jfa-save). Touches only. As pw1-touch.toml through the
+# judge's questions; then each choice and each piece of evidence by its place on the bottom
+# screen. Text advances by a tap at (128, 103), which falls between the two buttons of a
+# two-way choice, so the run waits there for the scripted answer.
+# Cross-examination: the forward arrow (190, 110) twice per statement (the first finishes the
+# text); Present (220, 15); evidence row 1 at y 82: Attorney's Badge x 55, Cindy's Autopsy
+# Report 105, the Thinker 155, the Passport 205; row 2: the Blackout Record (55, 130); the
+# Court Record's Present button (128, 15).
+
+# the title: New Game, Episode 1
+[[step]]
+at = 700
+touch = [128, 55]
+frames = 10
+
+# the opening, the lobby, into court; the defendant (Larry Butz, the middle answer)
+[[step]]
+at = 1000
+touch = [128, 110]
+frames = 4
+every = 60
+until = 16000
+
+# the victim: Cindy Stone (bottom)
+[[step]]
+at = 16000
+touch = [128, 147]
+frames = 4
+every = 60
+until = 18500
+
+# the cause of death: a blunt object (middle); Payne's opening; Butz on the stand
+[[step]]
+at = 18500
+touch = [128, 103]
+frames = 4
+every = 60
+until = 28000
+
+# Butz's first choice: "Wait and see what happens"
+[[step]]
+at = 28010
+touch = [128, 72]
+frames = 4
+
+[[step]]
+at = 28100
+touch = [128, 103]
+frames = 4
+every = 60
+until = 31000
+
+# "Stop him from answering"
+[[step]]
+at = 31010
+touch = [128, 135]
+frames = 4
+
+# Sahwit's testimony, to its cross-examination
+[[step]]
+at = 31100
+touch = [128, 103]
+frames = 4
+every = 60
+until = 42000
+
+# cross-examination 1: to "It was 1:00 PM." (statement 9), present the Autopsy Report
+[[step]]
+at = 42020
+touch = [190, 110]
+frames = 4
+every = 90
+until = 43200
+
+[[step]]
+at = 43400
+touch = [220, 15]
+frames = 6
+
+[[step]]
+at = 43500
+touch = [105, 82]
+frames = 6
+
+[[step]]
+at = 43600
+touch = [128, 15]
+frames = 6
+
+[[step]]
+at = 43800
+touch = [128, 103]
+frames = 4
+every = 60
+until = 50000
+
+# cross-examination 2: "...probably coming from the television." (statement 2): the Blackout
+# Record
+[[step]]
+at = 50020
+touch = [190, 110]
+frames = 4
+every = 90
+until = 50150
+
+[[step]]
+at = 50300
+touch = [220, 15]
+frames = 6
+
+[[step]]
+at = 50400
+touch = [55, 130]
+frames = 6
+
+[[step]]
+at = 50500
+touch = [128, 15]
+frames = 6
+
+[[step]]
+at = 50700
+touch = [128, 103]
+frames = 4
+every = 60
+until = 56000
+
+# cross-examination 3, "Hearing the Time": "Yeah, the murder weapon!" (statement 3): the Thinker
+[[step]]
+at = 56020
+touch = [190, 110]
+frames = 4
+every = 90
+until = 56300
+
+[[step]]
+at = 56450
+touch = [220, 15]
+frames = 6
+
+[[step]]
+at = 56550
+touch = [155, 82]
+frames = 6
+
+[[step]]
+at = 56650
+touch = [128, 15]
+frames = 6
+
+[[step]]
+at = 56850
+touch = [128, 103]
+frames = 4
+every = 60
+until = 60000
+
+# "Do you have any problems with his testimony now?" Yes
+[[step]]
+at = 60010
+touch = [128, 135]
+frames = 4
+
+[[step]]
+at = 60100
+touch = [128, 103]
+frames = 4
+every = 60
+until = 61000
+
+# "The witness knew it was a clock, because he..." Went into the apartment
+[[step]]
+at = 61010
+touch = [128, 72]
+frames = 4
+
+[[step]]
+at = 61100
+touch = [128, 103]
+frames = 4
+every = 60
+until = 66700
+
+# "A fact which is clear if you simply..." Try sounding the clock (bottom of three)
+[[step]]
+at = 67220
+touch = [128, 100]
+frames = 4
+every = 80
+until = 67400
+
+[[step]]
+at = 67600
+touch = [128, 147]
+frames = 4
+
+[[step]]
+at = 67700
+touch = [128, 103]
+frames = 4
+every = 60
+until = 76000
+
+# "Can you think of a reason why the clock would be three hours slow?" Yes; the Passport
+[[step]]
+at = 76010
+touch = [128, 72]
+frames = 4
+
+[[step]]
+at = 76100
+touch = [128, 103]
+frames = 4
+every = 60
+until = 77900
+
+[[step]]
+at = 78100
+touch = [205, 82]
+frames = 6
+
+[[step]]
+at = 78200
+touch = [128, 15]
+frames = 6
+
+# the verdict; the lobby
+[[step]]
+at = 78400
+touch = [128, 103]
+frames = 4
+every = 60
+until = 90000
+
+[[step]]
+at = 90020
+touch = [128, 103]
+frames = 4
+every = 60
+until = 92800
+
+# Mia asks for the evidence: the Thinker
+[[step]]
+at = 93000
+touch = [155, 82]
+frames = 6
+
+[[step]]
+at = 93100
+touch = [128, 15]
+frames = 6
+
+[[step]]
+at = 93300
+touch = [128, 103]
+frames = 4
+every = 60
+until = 99900
+
+# "Save cleared stage data up to this point?" Yes
+[[step]]
+at = 100100
+touch = [70, 130]
+frames = 6
+
+# (power off at 101500) the title: Continue; LOAD: From chapter start
+[[step]]
+at = 102300
+touch = [128, 96]
+frames = 10
+
+[[step]]
+at = 103400
+touch = [128, 128]
+frames = 10

@@ -48,6 +48,9 @@ STATUS = {
     "mkds-race": ("in-game", "a Grand Prix race on Figure-8 Circuit (3D)"),
     "mph-play": ("in-game", "first-person play in the first room (3D)"),
     "pw1-touch": ("in-game", "the first trial by touch"),
+    "mkds-save": ("in-game", "its first-run setup saved, and read back after a reboot"),
+    "mph-save": ("in-game", "a new file saved, and opened after a reboot"),
+    "pw1-save": ("in-game", "Episode 1 played to its end by touch; saves, and continues after a reboot"),
 }
 
 

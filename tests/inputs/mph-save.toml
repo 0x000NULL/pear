@@ -1,0 +1,52 @@
+# Metroid Prime Hunters: a new file saved to the card, a reboot, and the file opened again (M9,
+# beside jfa-save). As mph-play.toml to the file select, file A created ("Saving to the game
+# card"); power-off at 3600; the same path again (shifted by 3600 frames) to the file select,
+# where file A is listed, then two taps on it open it into its briefing.
+[[step]]
+at = 2200
+buttons = ["START"]
+frames = 4
+every = 120
+until = 2600
+[[step]]
+at = 2260
+touch = [128, 96]
+frames = 4
+every = 120
+until = 2600
+[[step]]
+at = 2800
+touch = [80, 72]
+frames = 6
+[[step]]
+at = 3000
+touch = [40, 72]
+frames = 6
+[[step]]
+at = 3200
+touch = [28, 84]
+frames = 6
+[[step]]
+at = 5800
+buttons = ["START"]
+frames = 4
+every = 120
+until = 6200
+[[step]]
+at = 5860
+touch = [128, 96]
+frames = 4
+every = 120
+until = 6200
+[[step]]
+at = 6400
+touch = [80, 72]
+frames = 6
+[[step]]
+at = 6600
+touch = [40, 72]
+frames = 6
+[[step]]
+at = 6800
+touch = [40, 72]
+frames = 6

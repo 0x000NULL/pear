@@ -262,3 +262,56 @@ shot = [
     { frame = 25100, name = "butz", top = "edb2c674b6c1a8a3", bottom = "76ac56d20143f414" },
     { frame = 28000, name = "butz-choice", top = "124b3c9370eae851", bottom = "c4b316e8160f0f32" },
 ]
+
+# Saves across a reboot for the M9 titles (as jfa-save): reviewed (contact
+# sheet saves.png, daf5211). The MPH shots are moving frames (the title's background cycles).
+
+[[title]]
+name = "mkds-save"
+file = "Mario Kart DS (USA, Australia) (En,Fr,De,Es,It).nds"
+sha1 = "691e00d9a5dd80b04f80cc7559503e8b06848785"
+input = "mkds-save.toml"
+frames = 2000
+reboot_at = 1200
+shot = [
+    # The menu after the first-run setup (the nickname confirmed, no emblem), which the game saves.
+    { frame = 1100, name = "menu-after-setup", top = "4f49f8d7f5f07ce8", bottom = "100d8ac7c0cfda00" },
+    # After the reboot: the menu again.
+    { frame = 1800, name = "menu-after-reboot", top = "4f49f8d7f5f07ce8", bottom = "100d8ac7c0cfda00" },
+    # A goes straight to Select Mode: the setup was read back (a fresh chip asks again).
+    { frame = 2000, name = "select-mode", top = "9dd98b6f3eb09b36", bottom = "0457662c76d21e7e" },
+]
+
+[[title]]
+name = "mph-save"
+file = "Metroid Prime - Hunters (USA, Australia).nds"
+sha1 = "90164d1ac127ee5f9815ea4ae7de798c7b5fc629"
+input = "mph-save.toml"
+frames = 7300
+reboot_at = 3600
+shot = [
+    # File A just created ("Saving to the game card").
+    { frame = 3400, name = "file-created", top = "850ba88c8ec8479c", bottom = "e046f3c5560f6249" },
+    # After the reboot: file A is listed at the file select.
+    { frame = 6550, name = "file-after-reboot", top = "da8cae5b5bd9e401", bottom = "6bd8558d57a5b8c7" },
+    # Opened: its mission briefing.
+    { frame = 7300, name = "briefing", top = "3633441b8ab4afa3", bottom = "a41b070afd5e4878" },
+]
+
+[[title]]
+name = "pw1-save"
+file = "Phoenix Wright - Ace Attorney (USA).nds"
+sha1 = "0631d0cd418ac4f1cbc387a85303c8ad8b104d58"
+input = "pw1-save.toml"
+frames = 104300
+reboot_at = 101500
+shot = [
+    # Episode 1 won: "Save cleared stage data up to this point?" Yes / No.
+    { frame = 100000, name = "save-prompt", top = "63f5fb8920bf91f1", bottom = "6cdbfcddcfd7c73a" },
+    # After the reboot: the title offers Continue.
+    { frame = 102250, name = "title-continue", top = "6d0ebc27c08cb04d", bottom = "b9b86fde3fd019cd" },
+    # LOAD: "Turnabout Sisters, Day 1 - Investigation", read from the chip.
+    { frame = 103300, name = "load", top = "6d0ebc27c08cb04d", bottom = "beade789b2f1678e" },
+    # From chapter start: Episode 2 begins.
+    { frame = 104300, name = "episode-2", top = "3796969504f6e8fc", bottom = "6467e0cdedc50e89" },
+]
