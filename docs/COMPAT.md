@@ -172,7 +172,33 @@ gx3d pages 6 and 7 show the same scene small and full. Full size re-pinned 18 co
 after review. In Diamond's tiled rooms, a tile's new bottom row overlaps the next tile's top row,
 and the polygon drawn first keeps it (depth-less): GBATEK's "connected polygons" case.
 
-Not yet (M8): anti-aliasing, exact fill and edge rules, the clear image,
+**Anti-aliasing (M8). Approximation (no hardware reference).** GBATEK says only this much:
+- AA (DISP3DCNT.4) makes the edge pixels of opaque polygons translucent.
+- Interiors and translucent polygons are untouched.
+- It "accidently" makes edge-marked edges translucent too.
+
+The coverage model is Pear's own, derived from each edge's slope, and lives in one function, `aa_coverage` (`pear-core/src/gpu3d/render.rs`); its reach, `aa_reach`, sits beside it:
+- For an edge A→B of (dx, dy), take the pixel centre's signed distance inside the polygon, measured along the edge's minor axis: s = cross(B−A, P−A) / (|dx|+|dy|).
+- The edge's half-plane then covers about 0.5 + s of the pixel. This is the L1 form: exact for horizontal and vertical edges, an approximation between them.
+- A pixel's coverage is the least over the two edges that bound its row and the polygon's bounding box, scaled to 0-31.
+  - The bounding edges are the left and right crossings the fill uses. Using every edge would let a concave polygon's reflex corner cut into it: NSMB's world map has such quads.
+  - The bounding box's top and bottom are the polygon's flat edges there, which are never row crossings. A full-size polygon's bottom row has pixel centres half a pixel past its flat bottom edge, so they get no coverage, and an axis-aligned AA quad looks as it does at small size. The box also stops pixels round a corner taking coverage from an edge's extended line; gx3d's square had one such stray pixel.
+  - An edge on the screen's right or bottom border (x 255, y 191) is where clipping cut the polygon, not one of its edges, so it is not anti-aliased. Without this, Dialga's body lost the screen's last row. The top and left borders cover their pixels anyway.
+
+Swapping the model means changing those two functions only. How the coverage is applied:
+- Only outline pixels of opaque, filled polygons get a coverage. Wire-frames and lines are not anti-aliased yet: GBATEK's "dirty lines" and invisible 1-dot polygons are not modelled.
+- On an AA polygon a row visits every pixel the model reaches past its two crossings, 0.5·(|dx|+|dy|)/|dy|. Polygons sharing an edge therefore both reach its pixels.
+- Those extra pixels extrapolate the polygon's attributes, so a texture runs on as it would and its transparent texels stay undrawn. Clamping to the edge texel instead smeared streaks along NSMB's shallow leaf edges.
+- An edge pixel records its coverage and the colour it covers. Its "below" is the nearest opaque pixel behind it: the rear plane, or a polygon drawn later that fails the depth test there (also one whose own coverage there rounds to 0).
+- A translucent pixel drawn over an edge pixel blends into its below as well, because it lies in front of both.
+- After edge marking and fog, each edge pixel mixes with its below by coverage, colour and alpha alike, as translucency mixes. So shared edges show no seam, and an edge over a transparent rear plane becomes translucent to the 2D layers.
+- Edge-marked pixels go through the same mix, at a fixed coverage of 16 (`aa_marked_coverage`). This is GBATEK's literal "alpha=16 or so": uniform, so no outline fades out on a shallow slope. With AA on, every outline pixel of an edge-marked polygon keeps its below for this.
+  - Two readings, no hardware reference. The other is the pixel's own coverage, one line away in `aa_marked_coverage`. It made Diamond's room outlines vanish on slopes; the fixed 16 was chosen in review (2026-10-07).
+  - A comparison against a real DS or DS Lite would settle it.
+
+gx3d page 5 has three subjects: an opaque triangle, a translucent one (not anti-aliased), and a square of two triangles whose shared diagonal must show no seam. Every pinned hash of a title that enables AA depends on this model: NSMB, Diamond, Layton, Dual Strike and JFA.
+
+Not yet (M8): exact fill and edge rules, the clear image,
 command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
 
 **Timing-sensitive checkpoints.** Before M7 every command was taken at once and GXSTAT always

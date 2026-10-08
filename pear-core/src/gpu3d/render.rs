@@ -197,6 +197,9 @@ struct Ctx {
     edge_mark: bool,
     /// Drawn at full size, lower and sloped right edges included (`full_size`).
     full: bool,
+    /// Anti-aliasing is on and the polygon is opaque and filled: its outline pixels get a
+    /// coverage (`aa_coverage`).
+    aa: bool,
     /// POLYGON_ATTR.15 as an attribute-buffer bit (ATTR_FOG or 0).
     fog: u32,
     /// Texture mapping is on and the polygon has a texture.
@@ -228,6 +231,7 @@ impl Ctx {
             depth_update: attr & (1 << 11) != 0,
             edge_mark: dispcnt & (1 << 5) != 0 && !translucent(p, dispcnt),
             full: full_size(p, dispcnt),
+            aa: dispcnt & (1 << 4) != 0 && !translucent(p, dispcnt) && poly_alpha != 0,
             fog: if attr & (1 << 15) != 0 { ATTR_FOG } else { 0 },
             textured: dispcnt & 1 != 0 && mode != 3 && fmt != 0,
             fmt,
@@ -250,6 +254,98 @@ const ATTR_EDGE: u32 = 1 << 16;
 /// The pixel's fog flag: the rear plane's, replaced by an opaque polygon's (POLYGON_ATTR.15),
 /// ANDed with a translucent one's.
 const ATTR_FOG: u32 = 1 << 17;
+/// An anti-aliased edge pixel: its coverage (0-30) in bits 18-22, resolved against the pixel
+/// behind it (`Renderer::below`) by `aa_resolve`.
+const ATTR_AA: u32 = 1 << 23;
+const ATTR_COV_SHIFT: u32 = 18;
+const ATTR_COV: u32 = 31 << ATTR_COV_SHIFT;
+/// A pixel edge marking coloured (anti-aliasing then uses `aa_marked_coverage`).
+const ATTR_MARKED: u32 = 1 << 24;
+
+/// Anti-aliasing: how much of the pixel centred at (px, py) a polygon covers, 0-31. GBATEK
+/// gives no formula; this is Pear's approximation (no hardware reference), derived from each
+/// edge's slope. For an edge A->B of (dx, dy), the pixel centre's signed distance inside,
+/// measured along the edge's minor axis, is s = cross(B - A, P - A) / (|dx| + |dy|) (the L1
+/// form: exact for horizontal and vertical edges), and the edge's half-plane covers about
+/// 0.5 + s of the unit pixel. The pixel's coverage is the least over the two edges that bound
+/// its row (`bounds`: the left and right crossings, as the fill uses them, so a concave
+/// polygon's reflex corner does not cut into it) and the polygon's bounding box (whose top and
+/// bottom are its flat edges there, never row crossings; a full-size polygon's bottom row and
+/// the pixels round its corners lie beyond it). `orient` is the sign of the polygon's winding.
+/// The model is this function, `aa_reach` and `aa_marked_coverage`: swap them to change it.
+fn aa_coverage(v: &[Vertex], bounds: [usize; 2], orient: f64, px: f64, py: f64) -> u32 {
+    let edge = |i: usize| (&v[i], &v[(i + 1) % v.len()]);
+    let mut cov = 1.0f64;
+    // an edge on the screen's right or bottom border is where clipping cut the polygon, not one
+    // of its edges: it is not anti-aliased (the top and left borders cover their pixels anyway)
+    let (right, bottom) = (W as i32 - 1, H as i32 - 1);
+    for (a, b) in bounds.map(edge) {
+        let (dx, dy) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
+        let l1 = dx.abs() + dy.abs();
+        if l1 == 0.0 || (a.x >= right && b.x >= right) {
+            continue;
+        }
+        let inside = (dx * (py - a.y as f64) - dy * (px - a.x as f64)) * orient / l1;
+        cov = cov.min(0.5 + inside);
+    }
+    let (xs, ys) = (v.iter().map(|v| v.x as f64), v.iter().map(|v| v.y as f64));
+    let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
+    let (y0, y1) = (ys.clone().fold(f64::MAX, f64::min), ys.fold(f64::MIN, f64::max));
+    cov = cov.min(0.5 + (px - x0)).min(0.5 + (py - y0));
+    if x1 < right as f64 {
+        cov = cov.min(0.5 + (x1 - px));
+    }
+    if y1 < bottom as f64 {
+        cov = cov.min(0.5 + (y1 - py));
+    }
+    (cov.clamp(0.0, 1.0) * 31.0).round() as u32
+}
+
+/// An edge-marked pixel's coverage while anti-aliasing is on. GBATEK: anti-aliasing is not
+/// applied to edge-marked edges, but "accidently" makes them translucent "with alpha=16 or so".
+/// Pear takes that number literally, a fixed 16 for every marked pixel (uniform, so no outline
+/// fades on a shallow slope). The other reading, the pixel's own coverage, is `cov`: return it
+/// here to switch (COMPAT records both).
+fn aa_marked_coverage(_cov: u32) -> u32 {
+    16
+}
+
+/// How far past an edge's row crossing (horizontally, in pixels) `aa_coverage` still gives
+/// some coverage: half a pixel along the edge's minor axis, 0.5 * (|dx| + |dy|) / |dy|. Part of
+/// the same model: change both together.
+fn aa_reach(a: &Vertex, b: &Vertex) -> f64 {
+    let (dx, dy) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
+    if dy == 0.0 { 0.5 } else { 0.5 * (dx.abs() + dy.abs()) / dy.abs() }
+}
+
+/// The sign of a polygon's winding (shoelace), so that `aa_coverage` knows its inside.
+fn winding(v: &[Vertex]) -> f64 {
+    let twice_area: i64 = (0..v.len())
+        .map(|i| {
+            let (a, b) = (&v[i], &v[(i + 1) % v.len()]);
+            a.x as i64 * b.y as i64 - b.x as i64 * a.y as i64
+        })
+        .sum();
+    if twice_area < 0 { -1.0 } else { 1.0 }
+}
+
+/// Anti-aliasing's last step, after edge marking and fog: each anti-aliased edge pixel mixes
+/// with what lies behind it by its coverage, colour and alpha alike (as translucency mixes).
+/// An edge-marked edge goes through it too, which is GBATEK's "anti-aliasing makes the edges of
+/// edge-marked polygons translucent".
+pub fn aa_resolve(color: &mut [u32], below: &[(u32, u32)], attr: &[u32]) {
+    for i in 0..color.len() {
+        if attr[i] & ATTR_AA == 0 {
+            continue;
+        }
+        let cov = (attr[i] & ATTR_COV) >> ATTR_COV_SHIFT;
+        let cov = if attr[i] & ATTR_MARKED != 0 { aa_marked_coverage(cov) } else { cov };
+        let (n, o) = (color[i], below[i].0);
+        let mix = |n: u32, o: u32| (n * (cov + 1) + o * (31 - cov)) / 32;
+        let (nc, oc) = (rgb(n), rgb(o));
+        color[i] = pack([mix(nc[0], oc[0]), mix(nc[1], oc[1]), mix(nc[2], oc[2])], mix(alpha(n), alpha(o)));
+    }
+}
 
 /// A translucent polygon (drawn after the opaque ones): alpha 1-30, or a translucent texture
 /// format (A3I5, A5I3) with texturing on.
@@ -318,7 +414,7 @@ pub fn fog(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) {
 /// neighbours has another polygon ID and the edge is nearer (depth less) than that neighbour.
 /// Outside the screen the neighbour is the rear plane (its polygon ID and depth). The colour
 /// replaces the pixel's (also over translucent pixels drawn later); its alpha stays.
-pub fn edge_mark(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) {
+pub fn edge_mark(color: &mut [u32], depth: &[u32], attr: &mut [u32], regs: &Regs3d) {
     let rear_id = (regs.clear_color >> 24) & 63;
     let rear_depth = expand_depth(regs.clear_depth as u32);
     let at = |x: i32, y: i32| -> (u32, u32) {
@@ -329,6 +425,7 @@ pub fn edge_mark(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) 
             (rear_id, rear_depth)
         }
     };
+    let mut marked_at = Vec::new();
     for y in 0..H as i32 {
         for x in 0..W as i32 {
             let i = y as usize * W + x as usize;
@@ -343,8 +440,13 @@ pub fn edge_mark(color: &mut [u32], depth: &[u32], attr: &[u32], regs: &Regs3d) 
             if marked {
                 let e = regs.edge_color[(id >> 3) as usize] as u32;
                 color[i] = pack([six(e), six(e >> 5), six(e >> 10)], alpha(color[i]));
+                marked_at.push(i);
             }
         }
+    }
+    // flagged afterwards: the neighbours read above are the polygon IDs alone
+    for i in marked_at {
+        attr[i] |= ATTR_MARKED;
     }
 }
 
@@ -359,8 +461,10 @@ pub struct Renderer<'a> {
     pub color: &'a mut [u32],
     depth: &'a mut [u32],
     /// Bits 0-5 the opaque polygon ID, 6 translucent written, 8-13 its polygon ID, 15 stencil,
-    /// 16 an edge-marking outline pixel.
+    /// 16 an edge-marking outline pixel, 17 fog, 18-22 and 23 an anti-aliased edge's coverage.
     attr: &'a mut [u32],
+    /// Behind an anti-aliased edge pixel: the nearest opaque colour and its depth.
+    below: &'a mut [(u32, u32)],
     wbuffer: bool,
     dispcnt: u32,
     /// The alpha-test reference (0 when the test is off).
@@ -415,7 +519,7 @@ impl<'a> Renderer<'a> {
     /// pixels as one renderer for the whole picture: a pixel depends only on the polygons, in
     /// their order.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(tex: &'a [u8], tpal: &'a [u8], regs: &'a Regs3d, y0: usize, color: &'a mut [u32], depth: &'a mut [u32], attr: &'a mut [u32], wbuffer: bool) -> Self {
+    pub fn new(tex: &'a [u8], tpal: &'a [u8], regs: &'a Regs3d, y0: usize, color: &'a mut [u32], depth: &'a mut [u32], attr: &'a mut [u32], below: &'a mut [(u32, u32)], wbuffer: bool) -> Self {
         let y1 = y0 + color.len() / W;
         Renderer {
             tex,
@@ -426,6 +530,7 @@ impl<'a> Renderer<'a> {
             color,
             depth,
             attr,
+            below,
             wbuffer,
             dispcnt: regs.dispcnt,
             aref: if regs.dispcnt & 4 != 0 { (regs.alpha_ref & 31) as u32 } else { 0 },
@@ -523,6 +628,7 @@ impl<'a> Renderer<'a> {
             *d = Interp::at(s);
         }
         let mut covered = 0;
+        let orient = if ctx.aa { winding(v) } else { 1.0 };
         for y in ymin..ymax {
             let Some((xl, xr, x0, x1, il, ir)) = span(v, y, ctx.full) else { continue };
             let lerp = |(i, t): (usize, f64)| Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
@@ -531,14 +637,39 @@ impl<'a> Renderer<'a> {
             let row = (y as usize - self.y0) * W;
             // the outline: a span's ends, and pixels the row above or below does not cover
             let near = |y: i32| span(v, y, ctx.full).map_or((0, 0), |s| (s.2, s.3));
-            let (above, below) = if ctx.edge_mark { (near(y - 1), near(y + 1)) } else { ((0, 0), (0, 0)) };
-            for x in x0..x1 {
-                // full size: a tip row can be zero wide, and a sloped right edge's pixel centre can lie
-                // past the crossing; both take the crossing's attributes (a no-op for small polygons)
-                let t = if xr > xl { ((x as f64 + 0.5 - xl) / (xr - xl)).min(1.0) } else { 0.0 };
-                let edge = ctx.edge_mark
-                    && (x == x0 || x == x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
-                self.pixel(ctx, row + x as usize, &al, &d, t, edge);
+            let outlined = ctx.edge_mark || ctx.aa;
+            let (above, below) = if outlined { (near(y - 1), near(y + 1)) } else { ((0, 0), (0, 0)) };
+            // anti-aliasing: every pixel the coverage model reaches past each end, so that
+            // polygons sharing an edge both visit its pixels (the one behind fills `below`)
+            let bounds = [il.0, ir.0];
+            let (xa, xb) = if ctx.aa {
+                let reach = |i: usize| aa_reach(&v[i], &v[(i + 1) % v.len()]);
+                let xa = (xl - reach(il.0) - 0.5).ceil() as i32;
+                let xb = (xr + reach(ir.0) - 0.5).ceil() as i32;
+                (xa.clamp(0, x0), xb.clamp(x1, W as i32))
+            } else {
+                (x0, x1)
+            };
+            for x in xa..xb {
+                // full size: a tip row can be zero wide, and a pixel centre can lie past the
+                // crossing; both take the crossing's attributes (no-ops for small polygons). The
+                // pixels anti-aliasing visits beyond the span extrapolate instead, so a texture
+                // runs on there as it would on the polygon (not smeared from its edge texel)
+                let beyond = x < x0 || x >= x1;
+                let t = if xr <= xl {
+                    0.0
+                } else if beyond {
+                    (x as f64 + 0.5 - xl) / (xr - xl)
+                } else {
+                    ((x as f64 + 0.5 - xl) / (xr - xl)).clamp(0.0, 1.0)
+                };
+                if beyond && al.inv_w + d.inv_w * t <= 0.0 {
+                    continue;
+                }
+                let outline = outlined
+                    && (x <= x0 || x >= x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
+                let cov = if ctx.aa && outline { aa_coverage(v, bounds, orient, x as f64 + 0.5, y as f64 + 0.5) } else { 31 };
+                self.pixel(ctx, row + x as usize, &al, &d, t, ctx.edge_mark && outline, cov);
             }
             covered += (x1 - x0).max(0) as usize;
         }
@@ -555,14 +686,14 @@ impl<'a> Renderer<'a> {
             let x = a.x + ((b.x - a.x) as f64 * t).round() as i32;
             let y = a.y + ((b.y - a.y) as f64 * t).round() as i32;
             if (0..W as i32).contains(&x) && (self.y0 as i32..self.y1 as i32).contains(&y) {
-                self.pixel(ctx, (y as usize - self.y0) * W + x as usize, &ia, &d, t, ctx.edge_mark);
+                self.pixel(ctx, (y as usize - self.y0) * W + x as usize, &ia, &d, t, ctx.edge_mark, 31);
             }
         }
     }
 
     /// The pixel at index `i`, its attributes at `a + d * t` (each computed only when needed).
     #[inline]
-    fn pixel(&mut self, ctx: &Ctx, i: usize, a: &Interp, d: &Interp, t: f64, edge: bool) {
+    fn pixel(&mut self, ctx: &Ctx, i: usize, a: &Interp, d: &Interp, t: f64, edge: bool, cov: u32) {
         let inv_w = a.inv_w + d.inv_w * t;
         let depth = if self.wbuffer {
             ((1.0 / inv_w).clamp(0.0, 16_777_215.0)) as u32
@@ -581,6 +712,14 @@ impl<'a> Renderer<'a> {
             return;
         }
         if !pass {
+            // behind an anti-aliased edge: the nearest opaque pixel there is what the edge's
+            // uncovered part shows
+            if self.attr[i] & ATTR_AA != 0 && mode != 3 && depth < self.below[i].1 {
+                let (c, a) = self.sample(ctx, a, d, t, inv_w);
+                if a == 31 {
+                    self.below[i] = (pack(c, 31), depth);
+                }
+            }
             return;
         }
         if mode == 3 {
@@ -592,37 +731,64 @@ impl<'a> Renderer<'a> {
             }
         }
 
-        let w = 1.0 / inv_w;
-        let vc: [u32; 3] = std::array::from_fn(|k| round_63((a.c[k] + d.c[k] * t) * w));
-        let st: [i32; 2] = std::array::from_fn(|k| floor_i32((a.st[k] + d.st[k] * t) * w));
-        let (c, a) = self.shade(ctx, vc, st);
+        let (c, a) = self.sample(ctx, a, d, t, inv_w);
         // alpha test, and totally transparent pixels are never drawn
         if a <= self.aref || a == 0 {
             return;
         }
         if a == 31 {
+            let aa = if cov < 31 || (ctx.aa && edge) {
+                // an anti-aliased edge: keep what it covers, for aa_resolve
+                if cov == 0 {
+                    // too little to draw, but it is still what an edge there would show
+                    if self.attr[i] & ATTR_AA != 0 && depth <= self.below[i].1 {
+                        self.below[i] = (pack(c, 31), depth);
+                    }
+                    return;
+                }
+                self.below[i] = (self.color[i], self.depth[i]);
+                ATTR_AA | cov << ATTR_COV_SHIFT
+            } else {
+                0
+            };
             self.color[i] = pack(c, 31);
             self.depth[i] = depth;
-            self.attr[i] = id | if edge { ATTR_EDGE } else { 0 } | ctx.fog;
+            self.attr[i] = id | if edge { ATTR_EDGE } else { 0 } | ctx.fog | aa;
         } else {
             let at_ = self.attr[i];
             if at_ & ATTR_TRANSLUCENT != 0 && (at_ >> 8) & 63 == id {
                 return;
             }
-            let old = self.color[i];
-            let oa = alpha(old);
-            self.color[i] = if self.dispcnt & 8 == 0 || oa == 0 {
-                pack(c, a)
-            } else {
-                let oc = rgb(old);
-                let mix = |n: u32, o: u32| (n * (a + 1) + o * (31 - a)) / 32;
-                pack([mix(c[0], oc[0]), mix(c[1], oc[1]), mix(c[2], oc[2])], a.max(oa))
+            let blending = self.dispcnt & 8 != 0;
+            let over = |old: u32| {
+                let oa = alpha(old);
+                if !blending || oa == 0 {
+                    pack(c, a)
+                } else {
+                    let oc = rgb(old);
+                    let mix = |n: u32, o: u32| (n * (a + 1) + o * (31 - a)) / 32;
+                    pack([mix(c[0], oc[0]), mix(c[1], oc[1]), mix(c[2], oc[2])], a.max(oa))
+                }
             };
+            self.color[i] = over(self.color[i]);
+            if at_ & ATTR_AA != 0 {
+                // in front of an anti-aliased edge, so in front of what the edge covers too
+                self.below[i].0 = over(self.below[i].0);
+            }
             if ctx.depth_update {
                 self.depth[i] = depth;
             }
-            self.attr[i] = (at_ & (63 | ATTR_EDGE)) | (at_ & ctx.fog) | ATTR_TRANSLUCENT | id << 8;
+            self.attr[i] = (at_ & (63 | ATTR_EDGE | ATTR_AA | ATTR_COV)) | (at_ & ctx.fog) | ATTR_TRANSLUCENT | id << 8;
         }
+    }
+
+    /// The pixel's colour and alpha at `a + d * t` (perspective-correct, shaded).
+    #[inline]
+    fn sample(&self, ctx: &Ctx, a: &Interp, d: &Interp, t: f64, inv_w: f64) -> ([u32; 3], u32) {
+        let w = 1.0 / inv_w;
+        let vc: [u32; 3] = std::array::from_fn(|k| round_63((a.c[k] + d.c[k] * t) * w));
+        let st: [i32; 2] = std::array::from_fn(|k| floor_i32((a.st[k] + d.st[k] * t) * w));
+        self.shade(ctx, vc, st)
     }
 
     /// Texture and blending mode: (6-bit RGB, 5-bit alpha).
@@ -743,6 +909,47 @@ impl<'a> Renderer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aa_coverage_model() {
+        let at = |x, y| Vertex { x, y, ..Default::default() };
+        // an axis-aligned square: exact half-pixel coverage at its edges, full inside
+        // the coverage a polygon's fill gives a pixel, from its row's bounding edges
+        let cov = |v: &[Vertex], px: f64, py: f64| {
+            let (_, _, _, _, il, ir) = span(v, py as i32, true).unwrap();
+            aa_coverage(v, [il.0, ir.0], winding(v), px, py)
+        };
+        let sq = [at(10, 10), at(10, 20), at(20, 20), at(20, 10)];
+        assert_eq!(cov(&sq, 15.5, 15.5), 31);
+        assert_eq!(cov(&sq, 10.5, 15.5), 31, "a pixel inside a vertical edge");
+        assert_eq!(cov(&sq, 9.5, 15.5), 0, "a pixel outside it");
+        assert_eq!(cov(&sq, 15.5, 10.5), 31, "a pixel inside the top edge");
+        assert_eq!(cov(&sq, 15.5, 20.5), 0, "the full-size bottom row, half a pixel below its edge");
+        // gx3d's square: past its bottom-left corner, beside the diagonal's extended line
+        let t2 = [at(170, 149), at(170, 185), at(130, 185)];
+        assert_eq!(cov(&t2, 129.5, 185.5), 0, "outside a corner");
+        // clipped at the screen's bottom and right borders: those cuts are not anti-aliased
+        let clipped = [at(200, 150), at(200, 191), at(255, 191), at(255, 150)];
+        assert_eq!(cov(&clipped, 230.5, 191.5), 31, "the bottom row");
+        assert_eq!(cov(&clipped, 255.5, 170.5), 31, "the right column");
+        // either winding gives the same coverage
+        let rev: Vec<Vertex> = sq.iter().rev().copied().collect();
+        assert_eq!(cov(&rev, 10.5, 15.5), 31);
+        // two triangles sharing a sloped edge: their coverages of a pixel on it add up to the pixel
+        let t1 = [at(130, 149), at(170, 149), at(130, 185)];
+        let t2 = [at(170, 149), at(170, 185), at(130, 185)];
+        for (px, py) in [(134.5, 180.5), (150.5, 167.5), (151.5, 166.5)] {
+            let (c1, c2) = (cov(&t1, px, py), cov(&t2, px, py));
+            assert!((30..=32).contains(&(c1 + c2)), "{px},{py}: {c1} + {c2}");
+        }
+        // a concave quad (NSMB's world map): a pixel just inside it, beside the reflex corner at
+        // (165, 72), is covered (the reflex edges' lines are not its row's bounds)
+        let q = [at(204, 93), at(160, 47), at(165, 72), at(187, 82)];
+        assert_eq!(cov(&q, 165.5, 70.5), 31);
+        // the reach: half a pixel for a vertical edge, wider for shallower ones
+        assert_eq!(aa_reach(&at(0, 0), &at(0, 10)), 0.5);
+        assert_eq!(aa_reach(&at(0, 0), &at(10, 10)), 1.0);
+    }
 
     #[test]
     fn polygon_size_small_and_full() {

@@ -52,6 +52,8 @@ pub struct Gpu3d {
     depth: Vec<u32>,
     #[cfg_attr(feature = "savestate", serde(skip))]
     attr: Vec<u32>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    below: Vec<(u32, u32)>,
     /// The frame being drawn on another thread since line 214 (`render`), holding the buffers
     /// and the polygons until `sync` takes them back.
     #[cfg_attr(feature = "savestate", serde(skip))]
@@ -66,6 +68,8 @@ struct Job {
     frame: Vec<u32>,
     depth: Vec<u32>,
     attr: Vec<u32>,
+    /// Behind anti-aliased edges (render::Renderer::below).
+    below: Vec<(u32, u32)>,
 }
 
 impl Default for Gpu3d {
@@ -87,6 +91,7 @@ impl Default for Gpu3d {
             spare: Vec::new(),
             depth: Vec::new(),
             attr: Vec::new(),
+            below: Vec::new(),
             job: None,
         }
     }
@@ -101,18 +106,25 @@ fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
     j.frame.resize(W * H, 0);
     j.depth.resize(W * H, 0);
     j.attr.resize(W * H, 0);
+    j.below.resize(W * H, (0, 0));
     let order = render::Renderer::order(&j.polys, manual, regs.dispcnt);
     let threads = render_threads();
     let (tex, tpal) = (&j.tex[..], &j.tpal[..]);
     let mut work: Vec<Vec<_>> = (0..threads).map(|_| Vec::new()).collect();
-    let chunks = j.frame.chunks_mut(CHUNK * W).zip(j.depth.chunks_mut(CHUNK * W)).zip(j.attr.chunks_mut(CHUNK * W));
-    for (k, ((color, depth), attr)) in chunks.enumerate() {
-        work[k % threads].push((k * CHUNK, color, depth, attr));
+    let chunks = j
+        .frame
+        .chunks_mut(CHUNK * W)
+        .zip(j.depth.chunks_mut(CHUNK * W))
+        .zip(j.attr.chunks_mut(CHUNK * W))
+        .zip(j.below.chunks_mut(CHUNK * W));
+    for (k, (((color, depth), attr), below)) in chunks.enumerate() {
+        work[k % threads].push((k * CHUNK, color, depth, attr, below));
     }
     let order = &order;
-    let run = move |list: Vec<(usize, &mut [u32], &mut [u32], &mut [u32])>| {
-        for (y0, color, depth, attr) in list {
-            let mut r = render::Renderer::new(tex, tpal, regs, y0, color, depth, attr, wbuffer);
+    #[allow(clippy::type_complexity)]
+    let run = move |list: Vec<(usize, &mut [u32], &mut [u32], &mut [u32], &mut [(u32, u32)])>| {
+        for (y0, color, depth, attr, below) in list {
+            let mut r = render::Renderer::new(tex, tpal, regs, y0, color, depth, attr, below, wbuffer);
             r.clear();
             r.draw(order);
         }
@@ -132,10 +144,13 @@ fn draw(j: &mut Job, regs: &render::Regs3d, wbuffer: bool, manual: bool) {
     });
     // edge marking needs the neighbouring rows, so it runs once every chunk is drawn
     if regs.dispcnt & (1 << 5) != 0 {
-        render::edge_mark(&mut j.frame, &j.depth, &j.attr, regs);
+        render::edge_mark(&mut j.frame, &j.depth, &mut j.attr, regs);
     }
     if regs.dispcnt & (1 << 7) != 0 {
         render::fog(&mut j.frame, &j.depth, &j.attr, regs);
+    }
+    if regs.dispcnt & (1 << 4) != 0 {
+        render::aa_resolve(&mut j.frame, &j.below, &j.attr);
     }
 }
 
@@ -285,6 +300,7 @@ impl Gpu3d {
             frame: std::mem::take(&mut self.frame),
             depth: std::mem::take(&mut self.depth),
             attr: std::mem::take(&mut self.attr),
+            below: std::mem::take(&mut self.below),
         };
         let regs = render::Regs3d::from_io(io);
         let (wbuffer, manual) = (self.render_bits & 2 != 0, self.render_bits & 1 != 0);
@@ -305,6 +321,7 @@ impl Gpu3d {
             self.frame = j.frame;
             self.depth = j.depth;
             self.attr = j.attr;
+            self.below = j.below;
         }
     }
 

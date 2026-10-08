@@ -163,8 +163,9 @@ shot = [
 # gx3d: the 3D engine's per-frame effects (M8), one page per 40 frames, labelled on the bottom
 # screen. Fog densities and toon/highlight intensities checked numerically against GBATEK, and
 # page 0's edge outlines by pixel count, before pinning; pages 6-7 (polygon size) by measured
-# extents. Page 5 (anti-aliasing) is pinned at its own M8 step. Pages 0 and 2 draw full-size
-# polygons (edge marking; blended translucency), so they move with any change to span().
+# extents; page 5 (anti-aliasing) by the seam square, every pixel measured. Pages 0 and 2 draw
+# full-size polygons (edge marking; blended translucency), so they move with any change to
+# span(); page 5 moves with any change to the AA model (aa_coverage, aa_reach).
 [[rom]]
 name = "gx3d"
 path = "built/gx3d.nds"
@@ -175,6 +176,7 @@ shot = [
     { frame = 110, name = "translucency", top = "4ad68879a4429e7a" },
     { frame = 150, name = "toon", top = "e9639e2878eafb24" },
     { frame = 190, name = "highlight", top = "a4bc4d97536ba8f6" },
+    { frame = 230, name = "aa", top = "f8b42a40642410db" },
     { frame = 270, name = "size-small", top = "fece6807cb6f5596" },
     { frame = 310, name = "size-full", top = "15a43e6383eb0552" },
 ]

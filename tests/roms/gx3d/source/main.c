@@ -132,6 +132,9 @@ static void scene_aa(void)
 {
     tri(40, 20, 120, 60, 60, 170, col15(31, 31, 31), ATTR(31, 1, 0)); // opaque
     tri(150, 30, 240, 50, 180, 160, col15(31, 31, 31), ATTR(20, 2, 0)); // translucent
+    // an orange square of two opaque triangles: no seam on their shared diagonal
+    tri(130, 150, 170, 150, 130, 186, col15(31, 16, 0), ATTR(31, 3, 0));
+    tri(170, 150, 170, 186, 130, 186, col15(31, 16, 0), ATTR(31, 3, 0));
 }
 
 static void scene_size(void)
@@ -261,7 +264,11 @@ int main(void)
           "opaque white triangle, its\n"
           "sloped edges anti-aliased.\n"
           "Right: a translucent one\n"
-          "(alpha 20), not anti-aliased.");
+          "(alpha 20), not anti-aliased.\n"
+          "Bottom: an orange square of\n"
+          "two opaque triangles: outer\n"
+          "edges smooth, no seam on the\n"
+          "shared diagonal.");
     run_page(scene_aa, PAGE_FRAMES);
 
     rear(col15(0, 0, 0), 0, 1);
