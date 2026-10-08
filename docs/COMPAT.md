@@ -354,7 +354,8 @@ DSi-only cartridges (unit code 03h) are refused. DSi-enhanced cartridges (02h) r
 Read only from `PEAR_ROMS`; sha1 from `roms/MANIFEST.txt`. Checkpoints (both screens,
 sha1-checked) in `tests/compat.toml`, run by `pear-test/tests/compat.rs`, pinned after the
 contact sheets of them were reviewed. Every pinned frame is a settled one (no fade or
-typewriter mid-way), so a harmless timing change does not move it.
+typewriter mid-way) where the game has one, so a harmless timing change does not move it; the
+Mario Kart DS race and Metroid Prime Hunters play shots are moving frames.
 
 ### The brief's titles
 
@@ -363,27 +364,9 @@ Wright: Ace Attorney was not in the set, so **Justice for All stands in for it**
 Wright exits (M3, M4 touch, M5 saves): same engine, the next game. The other
 three followed on 2026-10-08: Mario Kart DS and Metroid Prime Hunters (the M7/M8 3D exits, checked in
 M9) and the first Phoenix Wright (a light checkpoint beside JFA's). All three are decrypted
-dumps (`DecryptedDestroyed`, header CRC ok) and boot; the M9 rows follow the table.
+dumps (`DecryptedDestroyed`, header CRC ok) and boot.
 
-| Title | Code | sha1 | Result (M3 exit) |
-|---|---|---|---|
-| Phoenix Wright: Ace Attorney: Justice for All (USA) | A2GE | 51ee2dde4adbd112e17780b4e5c8637ce5383418 | title by frame 600 (bottom: the courtroom under the game's own BG2 stripe layer blended at 4/16); the title takes a touch only on its lower half (`tests/inputs/jfa.toml` touches (128,150)); then Episode 1's opening dream: dialogue boxes, translucent text window, sprite and BG art (frames 2190, 3000). Engine A keeps BG0 in 3D mode with a transparent clear colour, so nothing is missing |
-| Pokémon Diamond Version (USA) (Rev 5) | ADAE | a46233d8b79a69ea87aa295a0efad5237d02841e | hung on its title until GXSTAT read an idle geometry engine (see System); now, with `tests/inputs/diamond.toml`, the title (frame 720; its bottom screen is Engine A BG0 in 3D mode with an opaque black clear: black until M7, pinned `pending = "M7: 3D BG0"`), then with no save straight into the new-game intro: Professor Rowan's dialogue, his advice menu and the Touch Screen page (frames 1800, 2400, 2745) |
-| New Super Mario Bros. (USA, Australia) | A2DE | a22713711b5cd58dfbafc9688dadea66c59888ce | "Select a Game" menu by frame 300; with `tests/inputs/nsmb.toml` (A) the file select (frame 960). Starting a file leads into 3D scenes: M7 |
-| Professor Layton and the Curious Village (USA, Australia) | A5FE | dd2841e98b0301831c617e401d8400f7adc394b0 | LEVEL-5 logo by frame 300, title screen by frame 900; a new game by touch (`tests/inputs/layton-play.toml`: New Game, a handwritten name, then taps) through the opening movie (3000), the drive (6000, drawn partly with 3D: DISP3DCNT 0019h, AA on) and the first dialogue (10000) to Puzzle 001 (11400). The M8 exit for Layton |
-| Mario Kart DS (USA, Australia) (En,Fr,De,Es,It) | AMCE | 691e00d9a5dd80b04f80cc7559503e8b06848785 | **M9: a race in progress.** `mkds-race` (`tests/inputs/mkds-race.toml`): the menu (600; first run: the firmware nickname "Pear" confirmed, no emblem), Grand Prix, 50cc, character select with the 3D turntable (1600), the B Dasher, the Mushroom Cup; Figure-8 Circuit's intro flyover (2400), the countdown (3200), then A held: racing in 5th with the standings and the course map on the bottom screen (3600), 7th by the wall and the Bullet Bill banner (3900). Unverified against hardware, no change made: the empty item box's interior is solid black, and during the intro the bottom screen shows a dark close-up of the track |
-| Metroid Prime Hunters (USA, Australia) | AMHE | 90164d1ac127ee5f9815ea4ae7de798c7b5fc629 | **M9: first-person play.** `mph-play` (`tests/inputs/mph-play.toml`): the title (2100), START and taps through the attract video to "touch to start" (2500), Adventure Mode, file A created (saved to the card) and opened, the briefing skipped, the cockpit over Celestial Archives (6100); A lands the ship (a tap or a swipe on LAND SHIP does nothing), START skips the landing, Samus in 3D beside the ship (7540); UP walks into the first room with the visor HUD (8220), the scan visor tutorial's OK, a stylus drag to look and L fires, with its muzzle flash (8404) |
-| Phoenix Wright: Ace Attorney (USA) | AGYE | 0631d0cd418ac4f1cbc387a85303c8ad8b104d58 | **M9: the first trial by touch** (a light checkpoint beside JFA's). `pw1-touch` (`tests/inputs/pw1-touch.toml`, no buttons): the title with New Game (600), Episode 1 "The First Turnabout" (900), the judge's "This is your first trial, is it not?" (12020); text taps whose point moves so each choice lands on its answer (the defendant, Larry Butz: "Correct."; the victim, Cindy Stone; the cause, a blunt object) to "You've answered all my questions" (19520), Payne's opening, Butz on the stand (25100) and his first choice (28000) |
-
-**Played by touch alone (the M4 exit, `tests/inputs/jfa-touch.toml`, no buttons):** Justice
-for All from its title through the dream, the lobby and into court; the judge's first choice
-answered; Gumshoe's cross-examination with Press ("Hold it!"); the Court Record opened and closed
-with Back. Checkpoints `jfa-touch` in tests/compat.toml (frames 19990-44690; the run takes about
-4 minutes). JFA draws its touch buttons on 3D BG0: the title's prompt, the answers to a choice,
-the next-statement arrow and the evidence icons are invisible until M7, although touching where
-they are works; every in-game JFA shot is `pending = "M7: 3D BG0"`. Not done by script: presenting
-evidence (the items cannot be seen to choose one) and a full Episode 1 clear: both are on the
-M7 re-check and on the hand-play list before v0.1.0.
+Each title has its own section under "Per game (M9)" below, the stand-ins after the brief's.
 
 ### Saves (M5)
 
@@ -437,14 +420,149 @@ M7:
 - `nsmb-play`: the opening cutscene, the World 1 map, the start of 1-1, and the first Goomba;
 - Diamond's overworld (`diamond-save` overworld-room, the player's room in Twinleaf Town).
 
-### Stand-ins
+## Per game (M9)
 
-The interim exit titles (2026-10-07) used before the planned titles arrived; they
-stay as extra entries. First checkpoints reviewed at a74c643, deeper ones at 0168823.
+One section per title: its status (the launcher's word, as `scripts/site-data.py` publishes it),
+what has been played, its checkpoints in `tests/compat.toml` (name and frame), its save chip, and
+what is known to differ. **No title has a per-game hack**: every one runs on the same core with
+no game-code switch. Frame numbers below are the checkpoints'; a run starts from power-on with
+Pear's synthesized firmware (nickname "Pear"). The desktop keeps what a game writes to the
+firmware FLASH between sessions (`firmware.bin`, M9 step 4); the mobile apps boot the default
+firmware each session (a post-v1.0 candidate).
 
-| Title | Code | sha1 | Result (M3, cart bus) |
-|---|---|---|---|
-| Ace Attorney Investigations: Miles Edgeworth (USA) | C32E | 740105dd2f9719d88b73053bc1638681e6ae9042 | title screen (top) and "New Game" menu (bottom) by frame 600; with `tests/inputs/edgeworth.toml` the Episode 1 select by frame 1500 (needed the SOUNDxCNT busy bit, see System) |
-| Advance Wars: Days of Ruin (USA) (En,Fr,Es) | YW2E | d7ac135e1144729839881dae29a1184c88ed6b2c | logo (top) and "TOUCH TO START" (bottom) by frame 600; with `tests/inputs/start-a-touch.toml` through mode select, map list, CO select and rules into a Free Battle by frame 1450. The battle map itself is Engine A BG0 in 3D mode (DISPCNT.3) on the bottom screen: black until M7, only the 2D HUD shows; that checkpoint is marked `pending = "M7: 3D BG0"` and re-reviewed at the M7 exit |
-| Advance Wars: Dual Strike (USA, Australia) | AWRE | 5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9 | intro story panels with SKIP button by frame 600; with `tests/inputs/start-a-touch.toml` title, mode select and the campaign's story scenes by frame 1450 |
-| Akumajou Dracula: Ubawareta Kokuin (Japan) (Order of Ecclesia) | YR9J | 33af5d6dc9fc2bb1c890d63d2e11cb959055748b | intro cutscene by frame 900, still playing at frame 1800 (character art on the bottom screen); with START pressed at 600 it reaches a static screen that is not yet understood (no input script yet). Earlier "data load failed": its save-header write sends data from the command's own function, which fooled the address-width detection (fixed: writes use the width reads showed) |
+The stand-ins are the interim exit titles (2026-10-07) used before the planned
+titles arrived, kept as extra entries; their first checkpoints were reviewed at a74c643, the
+deeper ones at 0168823.
+
+### Phoenix Wright: Ace Attorney: Justice for All (USA)
+
+A2GE, sha1 51ee2dde4adbd112e17780b4e5c8637ce5383418. **In-game.** The brief's Phoenix Wright
+exits (M3, M4 touch, M5 saves) were met on it while the first game was missing.
+- `jfa` (`jfa.toml`): the title (600; it takes a touch only on its lower half, (128,150)), then
+  Episode 1's opening dream: dialogue boxes, the translucent text window, sprite and BG art
+  (dream-dialogue 2190, dream-judge 3000).
+- `jfa-touch` (`jfa-touch.toml`, no buttons, the M4 exit): through the dream, the lobby and into
+  court; the judge's first choice answered (trial-choice 19990); Gumshoe's cross-examination with
+  Press, "Hold it!" (43000); the Court Record opened (44290) and closed with Back (44690). The run
+  takes about 4 minutes.
+- `jfa-save` (`jfa-save.toml`): Episode 1 played to the first save the game offers ("To be
+  continued.", SAVE: Yes; save-prompt 79097), powered off at 80000; after the reboot the title
+  offers Continue (80900), which resumes in Defendant Lobby No. 1 (81498).
+- Save chip: 2-byte address (a 64K image), read at boot. Persists (M7).
+- 3D: the touch buttons (the title's prompt, a choice's answers, the next-statement arrow, the
+  evidence icons) are drawn on 3D BG0; visible since M7.
+- Episode 1 was played to its end by mouse for v0.1.0 ("all passed"). Not scripted: presenting
+  evidence.
+
+### Phoenix Wright: Ace Attorney (USA)
+
+AGYE, sha1 0631d0cd418ac4f1cbc387a85303c8ad8b104d58. **In-game.** Supplied 2026-10-08; a light
+checkpoint beside JFA's (same engine).
+- `pw1-touch` (`pw1-touch.toml`, no buttons): the title with New Game (600), Episode 1 "The First
+  Turnabout" (900), the judge's "This is your first trial, is it not?" (12020); text taps whose
+  point moves so each choice lands on its answer (the defendant, Larry Butz: "Correct."; the
+  victim, Cindy Stone; the cause, a blunt object) to "You've answered all my questions" (19520),
+  Payne's opening, Butz on the stand (25100) and his first choice (28000).
+- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Not checked across a
+  reboot.
+
+### Pokémon Diamond Version (USA) (Rev 5)
+
+ADAE, sha1 a46233d8b79a69ea87aa295a0efad5237d02841e. **In-game.**
+- `diamond` (`diamond.toml`): the title (720; its bottom screen is 3D BG0), then with no save
+  straight into the new-game intro: Professor Rowan's dialogue (1800), his advice menu (2400),
+  the Touch Screen page (2745). It hung on its title until GXSTAT read an idle geometry engine
+  (System).
+- `diamond-save` (`diamond-save.toml`): the trainer named "A", the player's room in Twinleaf Town
+  (overworld-room 10650, 3D with edge marking), SAVE from the start menu ("Saving a lot of
+  data...", 11000); reboot at 14036; the main menu shows CONTINUE, PLAYER A, BADGES 0 (15290);
+  Continue, the start menu again (15832).
+- Save chip: 3-byte address (FLASH class; its 512K FLASH is kept as a 1M image). Persists (M5).
+- 3D: the title's Dialga and the overworld (edge marking, M8). The overworld room may still be
+  compared against a real DS (AA model).
+
+### New Super Mario Bros. (USA, Australia)
+
+A2DE, sha1 a22713711b5cd58dfbafc9688dadea66c59888ce. **In-game.**
+- `nsmb` (`nsmb.toml`): "Select a Game" (300), A to the file select (960).
+- `nsmb-save` (`nsmb-save.toml`): Minigames, 1 Player, Whack-a-Monty; its high-score table all
+  zeros (1016); taps sweep the 20 holes until the round ends with 55 points, which enter the
+  table (3500); Quit; reboot at 4200; the table reads 55 (5216). All 2D.
+- `nsmb-play` (`nsmb-play.toml`): file 1, the opening cutscene with 3D Mario by the castle
+  (2250), the World 1 map in 3D (4100), the start of 1-1 (5040), walking right to the first
+  Goomba (5190).
+- Save chip: 2-byte address (a 64K image). Persists (M5).
+- Speed: NSMB 1-1 is the heaviest bench row on the A18 Pro (PROGRESS).
+
+### Professor Layton and the Curious Village (USA, Australia)
+
+A5FE, sha1 dd2841e98b0301831c617e401d8400f7adc394b0. **In-game.**
+- `layton` (no input): the LEVEL-5 logo (300), the title screen (900).
+- `layton-play` (`layton-play.toml`): a new game by touch (New Game, a handwritten name, then
+  taps) through the opening movie (3000), the drive (6000; drawn partly with 3D, DISP3DCNT
+  0019h, AA on), the first dialogue (10000) to Puzzle 001 (11400). The M8 exit for Layton.
+- Save chip: not checked.
+
+### Mario Kart DS (USA, Australia) (En,Fr,De,Es,It)
+
+AMCE, sha1 691e00d9a5dd80b04f80cc7559503e8b06848785. **In-game.** The brief's M7/M8 3D exit,
+supplied 2026-10-08 and checked in M9.
+- `mkds-race` (`mkds-race.toml`): the menu (600; on a first run the firmware nickname "Pear" is
+  confirmed and no emblem made), Grand Prix, 50cc, character select with the 3D turntable
+  (1600), the B Dasher, the Mushroom Cup; Figure-8 Circuit's intro flyover (2400), the countdown
+  (3200), then A held: racing in 5th with the standings and the course map on the bottom screen
+  (3600), 7th by the wall and the Bullet Bill banner (3900). The race shots are moving frames,
+  so a timing change moves them.
+- Save chip: 3-byte address (the 128K EEPROM / FLASH class, a 1M image). Not checked across a
+  reboot.
+- Unverified against hardware, no change made: the empty item box's interior is solid black,
+  and during the intro the bottom screen shows a dark close-up of the track.
+- On the v1.0 hand-play list: Nintendo WFC settings changed, quit, reopened (the firmware
+  file).
+
+### Metroid Prime Hunters (USA, Australia)
+
+AMHE, sha1 90164d1ac127ee5f9815ea4ae7de798c7b5fc629. **In-game.** The brief's M7/M8 3D exit,
+supplied 2026-10-08 and checked in M9.
+- `mph-play` (`mph-play.toml`): the title (2100), START and taps through the attract video to
+  "touch to start" (2500), Adventure Mode, file A created and opened, the briefing skipped, the
+  cockpit over Celestial Archives (6100); A lands the ship (a tap or a swipe on LAND SHIP does
+  nothing), START skips the landing, Samus in 3D beside the ship (7540); UP walks into the first
+  room with the visor HUD (8220), the scan visor tutorial's OK, a stylus drag to look and L
+  fires, with its muzzle flash (8404). The play shots are moving frames.
+- Save chip: 3-byte address (a 1M image); the new file is written to the card at once ("Saving
+  to the game card"). Not checked across a reboot.
+
+### Ace Attorney Investigations: Miles Edgeworth (USA)
+
+C32E, sha1 740105dd2f9719d88b73053bc1638681e6ae9042. **Menus.** A stand-in (M3, cart bus).
+- `edgeworth` (`edgeworth.toml`): the title screen and "New Game" (600), the Episode 1 select
+  (1500). It needed the SOUNDxCNT busy bit (System).
+- 3D: BG0 stays in 3D mode with matrix, light and attribute commands every frame but no
+  vertices, so the transparent clear plane shows the 2D picture.
+- Save chip: not checked.
+
+### Advance Wars: Days of Ruin (USA) (En,Fr,Es)
+
+YW2E, sha1 d7ac135e1144729839881dae29a1184c88ed6b2c. **In-game.** A stand-in (M3, cart bus).
+- `days-of-ruin` (`start-a-touch.toml`): the logo and "TOUCH TO START" (601), then mode select,
+  map list, CO select and rules into a Free Battle (1450). The battle map is Engine A BG0 in 3D
+  mode on the bottom screen (since M7).
+- A bench row (the DoR map).
+- Save chip: not checked.
+
+### Advance Wars: Dual Strike (USA, Australia)
+
+AWRE, sha1 5a8d22d41caa2c0ff41fb4a2b885a6be607e22d9. **Menus.** A stand-in (M3, cart bus).
+- `dual-strike` (`start-a-touch.toml`): the intro story panels with SKIP (601), the title, mode
+  select and the campaign's story scenes (1450).
+- Save chip: not checked.
+
+### Akumajou Dracula: Ubawareta Kokuin (Japan) (Order of Ecclesia)
+
+YR9J, sha1 33af5d6dc9fc2bb1c890d63d2e11cb959055748b. **Boots.** A stand-in (M3, cart bus).
+- `ecclesia` (no input): the intro cutscene (900), still playing at 1801 (character art on the
+  bottom screen).
+- With START at 600 it reaches a static screen that is not yet understood (no input script).
+- Save chip: its save-header write sends data from the command's own function, which once fooled
+  the address-width detection ("data load failed"); fixed, writes use the width reads showed.
