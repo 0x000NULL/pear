@@ -1,0 +1,51 @@
+# Mario Kart DS: to a race in progress (M9). The firmware nickname ("Pear") confirmed twice, no
+# custom emblem, Single Player, Grand Prix, 50cc, Mario in the B Dasher, the Mushroom Cup's
+# Figure-8 Circuit; the countdown, then A held through the first seconds of the race.
+[[step]]
+at = 620
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 720
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 860
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1000
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1150
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1300
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1450
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1650
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 1800
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2000
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 2150
+buttons = ["A"]
+frames = 4
+[[step]]
+at = 3340
+buttons = ["A"]
+frames = 560

@@ -1,0 +1,178 @@
+# Metroid Prime Hunters: to first-person play (M9). START and taps through the attract video to
+# the title's "touch to start", Adventure Mode, file A created and opened, the briefing skipped,
+# A lands the ship (START skips the landing), then UP walks into the first room, the scan
+# visor tutorial's OK, a stylus drag to look right and L fires.
+[[step]]
+at = 2200
+buttons = ["START"]
+frames = 4
+every = 120
+until = 2600
+[[step]]
+at = 2260
+touch = [128, 96]
+frames = 4
+every = 120
+until = 2600
+[[step]]
+at = 2800
+touch = [80, 72]
+frames = 6
+[[step]]
+at = 3000
+touch = [40, 72]
+frames = 6
+[[step]]
+at = 3200
+touch = [28, 84]
+frames = 6
+[[step]]
+at = 3700
+touch = [40, 72]
+frames = 6
+[[step]]
+at = 4800
+touch = [238, 183]
+frames = 6
+[[step]]
+at = 6300
+buttons = ["A"]
+frames = 6
+[[step]]
+at = 6600
+buttons = ["START"]
+frames = 6
+[[step]]
+at = 7850
+buttons = ["UP"]
+frames = 240
+[[step]]
+at = 8200
+touch = [128, 142]
+frames = 6
+[[step]]
+at = 8300
+touch = [80, 100]
+frames = 2
+[[step]]
+at = 8302
+touch = [84, 100]
+frames = 2
+[[step]]
+at = 8304
+touch = [88, 100]
+frames = 2
+[[step]]
+at = 8306
+touch = [92, 100]
+frames = 2
+[[step]]
+at = 8308
+touch = [96, 100]
+frames = 2
+[[step]]
+at = 8310
+touch = [100, 100]
+frames = 2
+[[step]]
+at = 8312
+touch = [104, 100]
+frames = 2
+[[step]]
+at = 8314
+touch = [108, 100]
+frames = 2
+[[step]]
+at = 8316
+touch = [112, 100]
+frames = 2
+[[step]]
+at = 8318
+touch = [116, 100]
+frames = 2
+[[step]]
+at = 8320
+touch = [120, 100]
+frames = 2
+[[step]]
+at = 8322
+touch = [124, 100]
+frames = 2
+[[step]]
+at = 8324
+touch = [128, 100]
+frames = 2
+[[step]]
+at = 8326
+touch = [132, 100]
+frames = 2
+[[step]]
+at = 8328
+touch = [136, 100]
+frames = 2
+[[step]]
+at = 8330
+touch = [140, 100]
+frames = 2
+[[step]]
+at = 8332
+touch = [144, 100]
+frames = 2
+[[step]]
+at = 8334
+touch = [148, 100]
+frames = 2
+[[step]]
+at = 8336
+touch = [152, 100]
+frames = 2
+[[step]]
+at = 8338
+touch = [156, 100]
+frames = 2
+[[step]]
+at = 8340
+touch = [160, 100]
+frames = 2
+[[step]]
+at = 8342
+touch = [164, 100]
+frames = 2
+[[step]]
+at = 8344
+touch = [168, 100]
+frames = 2
+[[step]]
+at = 8346
+touch = [172, 100]
+frames = 2
+[[step]]
+at = 8348
+touch = [176, 100]
+frames = 2
+[[step]]
+at = 8350
+touch = [180, 100]
+frames = 2
+[[step]]
+at = 8352
+touch = [184, 100]
+frames = 2
+[[step]]
+at = 8354
+touch = [188, 100]
+frames = 2
+[[step]]
+at = 8356
+touch = [192, 100]
+frames = 2
+[[step]]
+at = 8358
+touch = [196, 100]
+frames = 2
+[[step]]
+at = 8400
+buttons = ["L"]
+frames = 6
+every = 30
+until = 8560

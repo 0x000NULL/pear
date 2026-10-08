@@ -45,6 +45,9 @@ STATUS = {
     "nsmb-play": ("in-game", "World 1-1 (3D)"),
     "layton": ("menus", "title screen"),
     "layton-play": ("in-game", "a new game by touch through the opening to Puzzle 001"),
+    "mkds-race": ("in-game", "a Grand Prix race on Figure-8 Circuit (3D)"),
+    "mph-play": ("in-game", "first-person play in the first room (3D)"),
+    "pw1-touch": ("in-game", "the first trial by touch"),
 }
 
 

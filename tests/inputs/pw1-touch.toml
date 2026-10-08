@@ -1,0 +1,27 @@
+# Phoenix Wright: Ace Attorney (the first game): its title and the first trial by touch alone
+# (M9, a light checkpoint beside JFA's). New Game, Episode 1, then taps that advance the text;
+# the tap point moves so each choice lands on its answer: the defendant (Larry Butz),
+# the victim (bottom, Cindy Stone), the cause of death (middle, a blunt object), to Payne's
+# opening and Butz's first choice.
+[[step]]
+at = 700
+touch = [128, 55]
+frames = 10
+[[step]]
+at = 1000
+touch = [128, 110]
+frames = 4
+every = 60
+until = 16000
+[[step]]
+at = 16000
+touch = [128, 147]
+frames = 4
+every = 60
+until = 18500
+[[step]]
+at = 18500
+touch = [128, 103]
+frames = 4
+every = 60
+until = 28000

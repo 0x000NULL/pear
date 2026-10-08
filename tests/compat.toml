@@ -204,3 +204,61 @@ shot = [
     # Continue: the game resumes where it saved, Defendant Lobby No. 1, September 8.
     { frame = 81498, name = "lobby-resumed", top = "c340fced86c8e5e7", bottom = "b74566c12918ba40" },
 ]
+
+# The dumps added on 2026-10-08 (M9): the planned two 3D exits, Mario Kart DS and
+# Metroid Prime Hunters, and the first Phoenix Wright beside JFA. Reviewed
+# (contact sheets, 3c382a7). The PW1 dialogue shots are settled frames; the MKDS race and MPH
+# play shots cannot be (the game moves every frame), so a timing change moves them.
+
+[[title]]
+name = "mkds-race"
+file = "Mario Kart DS (USA, Australia) (En,Fr,De,Es,It).nds"
+sha1 = "691e00d9a5dd80b04f80cc7559503e8b06848785"
+input = "mkds-race.toml"
+frames = 3900
+shot = [
+    { frame = 600, name = "menu", top = "4f49f8d7f5f07ce8", bottom = "100d8ac7c0cfda00" },
+    # Character select: Mario's kart on the 3D turntable.
+    { frame = 1600, name = "character-select", top = "75f3feef04fef8df", bottom = "2a765cddb0f1446b" },
+    # Figure-8 Circuit's intro flyover.
+    { frame = 2400, name = "course-intro", top = "da901ba8a6109d33", bottom = "4d02ea2b902ce9f7" },
+    { frame = 3200, name = "countdown", top = "e1ad71611be414bf", bottom = "b59b35ae4dea6422" },
+    # Racing: 5th, the standings and the course map on the bottom screen.
+    { frame = 3600, name = "racing", top = "6767355341ebac8d", bottom = "e5929fc30696061f" },
+    # 7th, by the wall, past the Bullet Bill banner.
+    { frame = 3900, name = "racing-wall", top = "fe4a9e862f142556", bottom = "873d2c5d37fc5355" },
+]
+
+[[title]]
+name = "mph-play"
+file = "Metroid Prime - Hunters (USA, Australia).nds"
+sha1 = "90164d1ac127ee5f9815ea4ae7de798c7b5fc629"
+input = "mph-play.toml"
+frames = 8600
+shot = [
+    { frame = 2100, name = "title", top = "b4230fad35b038e0", bottom = "3389eb3e22178950" },
+    { frame = 2500, name = "touch-to-start", top = "8d5d4eea407b8dd4", bottom = "d32feb973fbe1a34" },
+    # The ship's cockpit over Celestial Archives, LAND SHIP on the bottom screen.
+    { frame = 6100, name = "cockpit", top = "7d1597e56c4fb2d0", bottom = "823c8578bd43e9cc" },
+    # The landing: Samus in 3D beside the ship.
+    { frame = 7540, name = "landing", top = "8c007e9e14e2e10a", bottom = "a3a0862eaab1e657" },
+    # First-person in the first room, the visor HUD.
+    { frame = 8220, name = "first-room", top = "05a63dd61371f91e", bottom = "f6e8e446b7bfadb9" },
+    # A shot fired, with its muzzle flash.
+    { frame = 8404, name = "firing", top = "1ca626e680f06cb4", bottom = "098402000fd6c74c" },
+]
+
+[[title]]
+name = "pw1-touch"
+file = "Phoenix Wright - Ace Attorney (USA).nds"
+sha1 = "0631d0cd418ac4f1cbc387a85303c8ad8b104d58"
+input = "pw1-touch.toml"
+frames = 28000
+shot = [
+    { frame = 600, name = "title", top = "6d0ebc27c08cb04d", bottom = "9616fb9c25b78576" },
+    { frame = 900, name = "episode-1", top = "38c41e660001d16f", bottom = "bbf40026bdbd1021" },
+    { frame = 12020, name = "first-trial", top = "b00721116555ef0a", bottom = "26544aaf383e5634" },
+    { frame = 19520, name = "questions-answered", top = "04fc635926827d09", bottom = "76ac56d20143f414" },
+    { frame = 25100, name = "butz", top = "edb2c674b6c1a8a3", bottom = "76ac56d20143f414" },
+    { frame = 28000, name = "butz-choice", top = "124b3c9370eae851", bottom = "c4b316e8160f0f32" },
+]

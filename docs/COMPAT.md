@@ -359,10 +359,11 @@ typewriter mid-way), so a harmless timing change does not move it.
 ### The brief's titles
 
 Four of the planned six arrived on 2026-10-07. The first Phoenix
-Wright: Ace Attorney is not in the set, so **Justice for All stands in for it** at the Phoenix
-Wright exits (M3, M4 touch, M5 saves): same engine, the next game. **Mario Kart DS and Metroid
-Prime Hunters are not in the set either: their M7/M8 exits are open, with no substitute;
-the choice is made before M7.**
+Wright: Ace Attorney was not in the set, so **Justice for All stands in for it** at the Phoenix
+Wright exits (M3, M4 touch, M5 saves): same engine, the next game. The other
+three followed on 2026-10-08: Mario Kart DS and Metroid Prime Hunters (the M7/M8 3D exits, checked in
+M9) and the first Phoenix Wright (a light checkpoint beside JFA's). All three are decrypted
+dumps (`DecryptedDestroyed`, header CRC ok) and boot; the M9 rows follow the table.
 
 | Title | Code | sha1 | Result (M3 exit) |
 |---|---|---|---|
@@ -370,6 +371,9 @@ the choice is made before M7.**
 | Pokémon Diamond Version (USA) (Rev 5) | ADAE | a46233d8b79a69ea87aa295a0efad5237d02841e | hung on its title until GXSTAT read an idle geometry engine (see System); now, with `tests/inputs/diamond.toml`, the title (frame 720; its bottom screen is Engine A BG0 in 3D mode with an opaque black clear: black until M7, pinned `pending = "M7: 3D BG0"`), then with no save straight into the new-game intro: Professor Rowan's dialogue, his advice menu and the Touch Screen page (frames 1800, 2400, 2745) |
 | New Super Mario Bros. (USA, Australia) | A2DE | a22713711b5cd58dfbafc9688dadea66c59888ce | "Select a Game" menu by frame 300; with `tests/inputs/nsmb.toml` (A) the file select (frame 960). Starting a file leads into 3D scenes: M7 |
 | Professor Layton and the Curious Village (USA, Australia) | A5FE | dd2841e98b0301831c617e401d8400f7adc394b0 | LEVEL-5 logo by frame 300, title screen by frame 900; a new game by touch (`tests/inputs/layton-play.toml`: New Game, a handwritten name, then taps) through the opening movie (3000), the drive (6000, drawn partly with 3D: DISP3DCNT 0019h, AA on) and the first dialogue (10000) to Puzzle 001 (11400). The M8 exit for Layton |
+| Mario Kart DS (USA, Australia) (En,Fr,De,Es,It) | AMCE | 691e00d9a5dd80b04f80cc7559503e8b06848785 | **M9: a race in progress.** `mkds-race` (`tests/inputs/mkds-race.toml`): the menu (600; first run: the firmware nickname "Pear" confirmed, no emblem), Grand Prix, 50cc, character select with the 3D turntable (1600), the B Dasher, the Mushroom Cup; Figure-8 Circuit's intro flyover (2400), the countdown (3200), then A held: racing in 5th with the standings and the course map on the bottom screen (3600), 7th by the wall and the Bullet Bill banner (3900). Unverified against hardware, no change made: the empty item box's interior is solid black, and during the intro the bottom screen shows a dark close-up of the track |
+| Metroid Prime Hunters (USA, Australia) | AMHE | 90164d1ac127ee5f9815ea4ae7de798c7b5fc629 | **M9: first-person play.** `mph-play` (`tests/inputs/mph-play.toml`): the title (2100), START and taps through the attract video to "touch to start" (2500), Adventure Mode, file A created (saved to the card) and opened, the briefing skipped, the cockpit over Celestial Archives (6100); A lands the ship (a tap or a swipe on LAND SHIP does nothing), START skips the landing, Samus in 3D beside the ship (7540); UP walks into the first room with the visor HUD (8220), the scan visor tutorial's OK, a stylus drag to look and L fires, with its muzzle flash (8404) |
+| Phoenix Wright: Ace Attorney (USA) | AGYE | 0631d0cd418ac4f1cbc387a85303c8ad8b104d58 | **M9: the first trial by touch** (a light checkpoint beside JFA's). `pw1-touch` (`tests/inputs/pw1-touch.toml`, no buttons): the title with New Game (600), Episode 1 "The First Turnabout" (900), the judge's "This is your first trial, is it not?" (12020); text taps whose point moves so each choice lands on its answer (the defendant, Larry Butz: "Correct."; the victim, Cindy Stone; the cause, a blunt object) to "You've answered all my questions" (19520), Payne's opening, Butz on the stand (25100) and his first choice (28000) |
 
 **Played by touch alone (the M4 exit, `tests/inputs/jfa-touch.toml`, no buttons):** Justice
 for All from its title through the dream, the lobby and into court; the judge's first choice
@@ -392,6 +396,10 @@ tests/compat.toml; frame numbers keep counting across the reboot).
 | Pokémon Diamond | 3-byte address (FLASH class, a 1M image) | `diamond-save` (`tests/inputs/diamond-save.toml`): the new-game intro, the trainer named "A", SAVE from the start menu in Twinleaf Town ("Saving a lot of data..."); reboot at frame 14036; the main menu shows CONTINUE, PLAYER A, BADGES 0 (frame 15290, all 2D); Continue, the start menu again (15832). The overworld behind the menus is 3D, so the two in-game shots are pending M7 |
 | New Super Mario Bros. | 2-byte address (a 64K image) | `nsmb-save` (`tests/inputs/nsmb-save.toml`): Minigames, 1 Player, Whack-a-Monty; its high-score table is all zeros (frame 1016); taps sweep the 20 holes until the round ends with 55 points, which enter the table (3500); Quit; reboot at 4200; the same table reads 55 (5216). All 2D |
 | Justice for All | 2-byte address; read at boot (status, then 03h 0000h) | **persists (M7)**: `jfa-save` plays Episode 1 (blind, with M7's visible buttons) to the first save the game offers at "To be continued." (SAVE: Yes; 0xB748 bytes written by frame 79574), powers off at 80000, and after the reboot the title offers Continue, which resumes in Defendant Lobby No. 1. There is no save menu in court or in the office before that (START and SELECT open none) |
+
+Mario Kart DS, Metroid Prime Hunters and the first Phoenix Wright all read with a 3-byte address
+(the 128K EEPROM / FLASH class, a 1M image); Hunters saves a new file at once ("Saving to the
+game card"). Their saves are not yet checked across a reboot.
 
 Sizes: the address width settles the image at 0.5K, 64K or 1M, so Diamond's 512K FLASH is saved
 as a 1M image. Restoring a `.sav` of any standard size (0.5K, 8K, 32K, 64K, 128K, 256K, 512K,
