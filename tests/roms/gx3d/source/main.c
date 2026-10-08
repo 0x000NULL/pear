@@ -15,6 +15,9 @@
 //   7 polygon size with edge marking on (rear plane and polygons the same ID: no edge colour)
 //   8 translucent depth updates (POLYGON_ATTR.11) over a transparent rear plane
 //   9 alpha blending off: translucent polygons overwrite, drawn small
+//  10 toon shading on a textured polygon (texture times the toon colour)
+//  11 highlight shading on the same (plus the toon colour)
+//  12 display capture of the 3D picture alone, shown through VRAM display mode
 #include "pear2d.h"
 
 #define DISP3DCNT R16(0x04000060)
@@ -35,6 +38,7 @@
 #define END_VTXS R32(0x04000504)
 #define SWAP_BUFFERS R32(0x04000540)
 #define VIEWPORT R32(0x04000580)
+#define TEXCOORD R32(0x04000488)
 
 #define QUADS 1
 #define TRIANGLES 0
@@ -122,6 +126,53 @@ static void scene_translucent(void)
     quad(64, 64, 160, 160, 0, col15(0, 31, 0), ATTR(16, 2, 0));    // green, ID 2: blends twice
     quad(168, 16, 232, 96, 0, col15(31, 31, 0), ATTR(16, 3, 0));   // yellow, ID 3
     quad(200, 56, 248, 176, 0, col15(31, 31, 0), ATTR(16, 3, 0));  // yellow, ID 3: once
+}
+
+// An 8x8 direct-colour texture in texture slot 0 (VRAM bank A): four 2-texel grey bands across
+// s, at 31, 20, 10 and 0, all opaque.
+static void upload_bands(void)
+{
+    static const int grey[4] = {31, 20, 10, 0};
+    VRAMCNT(BANK_A) = 0x80; // LCDC, for the CPU
+    for (int t = 0; t < 8; t++)
+        for (int s = 0; s < 8; s++)
+            LCDC_BANK(BANK_A)[t * 8 + s] = col15(grey[s / 2], grey[s / 2], grey[s / 2]) | 0x8000;
+    VRAMCNT(BANK_A) = 0x83; // texture image slot 0
+}
+
+// A quad textured with the bands, its vertex red (the toon index) `red`.
+static void quad_bands(int x0, int y0, int x1, int y1, int red, int id)
+{
+    POLYGON_ATTR = ATTR(31, id, 2);
+    TEXIMAGE_PARAM = 7u << 26; // direct colour, 8x8, offset 0, no repeat
+    BEGIN_VTXS = QUADS;
+    COLOR = col15(red, 0, 0);
+    TEXCOORD = 0;
+    vtx(x0, y0, 0);
+    TEXCOORD = (u32)(8 * 16) << 16;
+    vtx(x0, y1, 0);
+    TEXCOORD = (8 * 16) | (u32)(8 * 16) << 16;
+    vtx(x1, y1, 0);
+    TEXCOORD = 8 * 16;
+    vtx(x1, y0, 0);
+    END_VTXS = 0;
+}
+
+static void scene_toon_tex(void)
+{
+    quad_bands(16, 24, 240, 88, 31, 1);   // toon entry 31: white (16,16,16)
+    quad_bands(16, 104, 240, 168, 16, 1); // toon entry 16: yellow (16,16,0)
+}
+
+static void scene_edge_captured(void)
+{
+    scene_edge();
+    // page 10's toon strip (6-bit 33/22/11/0: the odd ones show the 15-bit truncation), ID 0 like
+    // the rear plane so that edge marking leaves it alone
+    quad_bands(16, 6, 240, 32, 31, 0);
+    // capture enable, sources A+B blended with EVA 16 and EVB 0 (A alone, times its alpha bit:
+    // the transparent rear plane captures black), A = 3D only, 256x192, into VRAM B at offset 0
+    DISPCAP = 1u << 31 | 2u << 29 | 1u << 24 | 3u << 20 | 1u << 16 | 16;
 }
 
 static void scene_trans_depth(void)
@@ -334,10 +385,52 @@ int main(void)
           "would add row 111).");
     run_page(scene_translucent, PAGE_FRAMES);
 
+    // textured toon / highlight: the page-3 toon table (half intensity), a banded texture
+    upload_bands();
+    rear(col15(8, 0, 0), 0, 0);
+    DISP3DCNT = 0x0008 | 0x0001; // textures, toon
+    label("PAGE 10: TOON, TEXTURED",
+          "Grey bands 31/20/10/0 (texture)\n"
+          "times the toon colour. Top:\n"
+          "entry 31, white 16: greys of\n"
+          "6-bit 33/22/11/0. Bottom:\n"
+          "entry 16, yellow 16: yellows\n"
+          "33/22/11/0, no blue.\n"
+          "GBATEK: ((Tt+1)*(Ts+1)-1)/64.");
+    run_page(scene_toon_tex, PAGE_FRAMES);
+
+    DISP3DCNT = 0x0008 | 0x0002 | 0x0001; // textures, highlight
+    label("PAGE 11: HIGHLIGHT, TEXTURED",
+          "Same quads, highlight: toon\n"
+          "product + toon colour, max\n"
+          "63. Top: greys 63/55/44/33.\n"
+          "Bottom: yellows 63/55/44/33,\n"
+          "blue 0.");
+    run_page(scene_toon_tex, PAGE_FRAMES);
+
+    // page 0's scene again, captured 3D-only into VRAM B and shown from there (VRAM display)
+    VRAMCNT(BANK_B) = 0x80; // LCDC
+    rear(col15(6, 6, 6), 0, 0);
+    CLEAR_COLOR = col15(6, 6, 6); // the same grey, but alpha 0: totally transparent
+    DISP3DCNT = 0x0020 | 0x0008 | 0x0001; // edge marking, alpha blending, textures
+    DISPCNT(0) = 0x20000 | 1 << 18 | 0x100 | 0x08; // VRAM display, bank B
+    label("PAGE 12: 3D CAPTURE",
+          "Page 0's scene and page 10's\n"
+          "toon strip, captured 3D only\n"
+          "(DISPCAPCNT.24, A+B with EVA\n"
+          "16, EVB 0) into VRAM B, shown\n"
+          "by VRAM display. The rear\n"
+          "plane is grey with alpha 0:\n"
+          "its alpha bit is clear, so it\n"
+          "captures black. The strip's\n"
+          "6-bit 33/22/11 are truncated\n"
+          "to 15-bit 16/11/5.");
+    run_page(scene_edge_captured, PAGE_FRAMES);
+
     while (1)
     {
         begin_scene();
-        scene_translucent();
+        scene_edge_captured();
         SWAP_BUFFERS = 0;
         swiWaitForVBlank();
     }

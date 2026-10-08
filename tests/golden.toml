@@ -169,7 +169,7 @@ shot = [
 [[rom]]
 name = "gx3d"
 path = "built/gx3d.nds"
-frames = 400
+frames = 520
 shot = [
     { frame = 30, name = "edge", top = "3d5e82fe20e650c6", bottom = "9eadfc52cda49315" },
     { frame = 70, name = "fog", top = "9f683d1dd401c99f" },
@@ -181,4 +181,7 @@ shot = [
     { frame = 310, name = "size-full", top = "15a43e6383eb0552" },
     { frame = 350, name = "trans-depth", top = "f3bb4d136c279f40" },
     { frame = 390, name = "blend-off", top = "bf1becedf82b73dd" },
+    { frame = 430, name = "toon-tex", top = "9e4e22f9fe656ae9" },
+    { frame = 470, name = "highlight-tex", top = "32d7a70f80cbde9f" },
+    { frame = 510, name = "capture-3d", top = "fdf1e960abe0d77d" },
 ]

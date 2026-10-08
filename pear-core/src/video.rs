@@ -316,8 +316,19 @@ fn capture_line(sys: &mut System, line: usize, a: &Line) {
     // VRAM Display mode ignores the read offset.
     let display_mode = (sys.io9.store16(2)) & 3;
     let src_off = if display_mode == 2 { 0 } else { ((cnt >> 26) & 3) as usize * 0x8000 };
-    // Source A: the graphics picture (3D-only capture gives nothing until M7).
-    let src_a = |x: usize| -> u32 { if cnt & (1 << 24) != 0 { 0 } else { a[x] } };
+    // Source A: the graphics picture, or the 3D picture alone (DISPCAPCNT.24). Capture is 15-bit
+    // even from the 18-bit 3D picture (GBATEK), and a 3D pixel's alpha bit is set unless it is
+    // totally transparent.
+    let three_d: Option<[u32; W]> = (cnt & (1 << 24) != 0).then(|| {
+        let src = sys.gpu3d.line(line);
+        std::array::from_fn(|x| {
+            let p = src[x];
+            let c5 = |s: u32| ((p >> s) & 63) >> 1;
+            let opaque = if crate::gpu3d::render::alpha(p) != 0 { OPAQUE } else { 0 };
+            c5(0) | c5(6) << 5 | c5(12) << 10 | opaque
+        })
+    });
+    let src_a = |x: usize| -> u32 { three_d.as_ref().map_or(a[x], |t| t[x]) };
     for x in 0..w {
         let sa = src_a(x);
         let sb = if cnt & (1 << 25) != 0 {

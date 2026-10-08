@@ -212,8 +212,32 @@ gx3d checks each rule on its own page:
 
 GBATEK does not give auto-sort's key. Pear sorts translucent polygons by their bottom vertex, then their top one, unless SWAP_BUFFERS.0 asks for manual order. Opaque polygons are always sorted the same way. That key is an assumption, with no hardware reference.
 
-Not yet (M8): exact fill and edge rules, the clear image,
-command timing, and the RDLINES count. RDLINES reads 46, so no game sees an underflow.
+**Toon and highlight (M8).** Checked against GBATEK "Texture Blending"; no renderer change was needed.
+- The vertex red (5 bits) indexes TOON_TABLE.
+- Toon: ((Tt+1)·(Ts+1)−1)/64.
+- Highlight: the same plus Ts, saturating at 63.
+- Untextured polygons count as a white texel.
+- Alpha: ((At+1)·(Av+1)−1)/64.
+
+gx3d checks every value:
+- pages 3-4: untextured, at half and full intensity;
+- pages 10-11: a banded direct-colour texture, top quad at toon entry 31 (white 16), bottom quad at entry 16 (yellow 16). The on-screen bands match the formulas exactly: toon 134/93/44/0, highlight 255/223/182/134, blue 0 on the yellow quad.
+
+**Display capture of 3D (M8).** DISPCAPCNT.24 (source A = the 3D picture alone) captures the 3D layer's line, so effects built on it work: motion blur, and 3D on both screens. Until M8 this was a stub that captured nothing.
+- The 18-bit picture is stored 15-bit, as GBATEK says.
+- A pixel's alpha bit is set unless it is totally transparent.
+- gx3d page 12 captures page 0's edge-marked scene and page 10's toon strip into VRAM B and shows them through VRAM display mode. The capture is A+B at EVA 16 / EVB 0, so a pixel without its alpha bit captures black. The scene is pixel-identical to page 0. The strip's 6-bit 33/22/11/0 show 134/93/44/0, which is the truncation to 15-bit (rounding would give 142 and 52). The grey rear plane has alpha 0 and captures black (the alpha-bit rule). The old stub gives a black screen.
+
+### Remaining rasterizer deviations (M8 exit)
+
+Known, and none of them shows in a pinned checkpoint:
+- **Edge and fill rules.** Pear samples pixel centres with floating-point edge crossings. The hardware's fixed-point edge stepping is not modelled. Which pixels a full-size polygon's extra edges cover is Pear's reading (Polygon size, above).
+- **Interpolation precision.** Depth, colour and texture coordinates are interpolated perspective-correct in f64. The hardware's reduced-precision w (and its linear interpolation of near-constant-w polygons) may differ by a step in colour or a texel at the edge.
+- **Anti-aliasing coverage.** An approximation (above). Wire-frames, lines and 1-dot polygons are not anti-aliased: GBATEK's "dirty lines" and invisible 1-dot polygons are not reproduced.
+- **Translucent auto-sort key.** An assumption (above).
+- **Rear-plane bitmap** (DISP3DCNT.14, the clear image from texture slots 2-3). Implemented, but no test page or title in the survey uses it.
+- **Timing.** The picture is drawn whole at line 214 for the next frame. Per-line rendering, the 48-line buffer and its underflow (RDLINES fixed at 46) are not modelled, so a game cannot overload the rasterizer.
+- **Mario Kart DS and Metroid Prime Hunters** are not checked: no dumps yet. Their exits stay open.
 
 **Timing-sensitive checkpoints.** Before M7 every command was taken at once and GXSTAT always
 read idle. Now that the engine really runs, games see a busy flag, a filling FIFO and a halt
