@@ -44,6 +44,7 @@ STATUS = {
     "nsmb-save": ("in-game", "Whack-a-Monty high score saved and read back"),
     "nsmb-play": ("in-game", "World 1-1 (3D)"),
     "layton": ("menus", "title screen"),
+    "layton-play": ("in-game", "a new game by touch through the opening to Puzzle 001"),
 }
 
 

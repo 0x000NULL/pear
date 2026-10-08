@@ -104,6 +104,22 @@ shot = [
     { frame = 900, name = "title", top = "6cccdb941629024f", bottom = "b2f64c20326f952a" },
 ]
 
+# The M8 exit for Layton: a new game played by touch (tests/inputs/layton-play.toml) through the
+# opening movie, the drive (3D-drawn scenes, DISP3DCNT 0019h: AA on) and the first dialogue to
+# Puzzle 001, untouched.
+[[title]]
+name = "layton-play"
+file = "Professor Layton and the Curious Village (USA, Australia).nds"
+sha1 = "dd2841e98b0301831c617e401d8400f7adc394b0"
+input = "layton-play.toml"
+frames = 11400
+shot = [
+    { frame = 3000, name = "opening-movie", top = "3389eb3e22178950", bottom = "6da950b729cbd465" },
+    { frame = 6000, name = "drive", top = "c795addd51a7d3e9", bottom = "a97557db62e6446b" },
+    { frame = 10000, name = "dialogue", top = "c795addd51a7d3e9", bottom = "abd51fd5e3f1b036" },
+    { frame = 11400, name = "puzzle-001", top = "d8db58246c29983c", bottom = "20a8e7eff2fc81bd" },
+]
+
 # The M4 exit: Justice for All played by touch alone (tests/inputs/jfa-touch.toml, no buttons):
 # the title, the trial's first choice, Gumshoe's cross-examination (Press: "Hold it!"), the
 # Court Record opened and closed again. JFA draws its touch buttons (the title prompt, the

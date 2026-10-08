@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.2.0 — unreleased
+
+3D accuracy (milestone M8). The 3D picture now has the hardware's per-frame effects, each checked
+against GBATEK on a new test ROM (`gx3d`, one page per effect) and on the titles listed in
+`docs/COMPAT.md`.
+
+- Edge marking: outlines in the polygon ID's edge colour (Pokémon Diamond's overworld).
+- Fog: the density table, the alpha-only mode and the rear plane's fog flag.
+- Polygon size: polygons drawn small or full size by GBATEK's rules, so connected polygons meet
+  as on the hardware.
+- Anti-aliasing: smoothed edges on opaque polygons (New Super Mario Bros., Pokémon Diamond,
+  Professor Layton, Phoenix Wright). GBATEK gives no formula for the coverage, so Pear's is an
+  approximation; edge-marked outlines become half-translucent, as GBATEK describes.
+- Translucency, toon and highlight shading checked rule by rule; textured toon added to the
+  checks.
+- Display capture of the 3D picture alone, so capture effects (motion blur, 3D on both screens)
+  work.
+- Professor Layton is checked through its opening to the first puzzle.
+- The iOS and Android core refuses files that are not DS cartridge images (header checksum and
+  binary checks), as the desktop does.
+- The test ROMs ship with their third-party notices, and every release attaches `hello.nds`,
+  the apps' reference ROM, with its checksum and notices.
+- Remaining differences from the hardware's rasterizer are listed in `docs/COMPAT.md`. Mario
+  Kart DS and Metroid Prime Hunters are not yet checked.
+
 ## v0.1.1 — 2026-10-07
 
 Speed. Every picture and sound is unchanged from v0.1.0 (the same frame hashes everywhere); the

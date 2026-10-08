@@ -1,0 +1,21 @@
+# Professor Layton and the Curious Village: New Game, one handwritten stroke for the name and OK,
+# then a tap on the touch screen every 90 frames through the opening (the letter, the drive and
+# the first dialogue) up to Puzzle 001, which then stands untouched.
+[[step]]
+at = 950
+touch = [128, 72]
+frames = 6
+[[step]]
+at = 1200
+touch = [128, 140]
+frames = 4
+[[step]]
+at = 1400
+touch = [224, 172]
+frames = 6
+[[step]]
+at = 1600
+touch = [128, 96]
+frames = 4
+every = 90
+until = 11000
