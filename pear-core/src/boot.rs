@@ -89,7 +89,7 @@ pub fn direct_boot(sys: &mut System, arm9: &mut Cpu, arm7: &mut Cpu) {
     put16(sys, 0x027F_FC40, 1); // boot indicator: normal
 
     // The newest firmware user settings.
-    let newest = firmware::USER_SETTINGS + 0x100;
+    let newest = firmware::newest_user_settings(&sys.firmware);
     for i in 0..USER_SETTINGS_RAM_LEN {
         let b = sys.firmware[newest + i];
         put8(sys, 0x027F_FC80 + i as u32, b);

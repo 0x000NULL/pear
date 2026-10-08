@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0 — unreleased
+
+- Faster on every platform, with identical pictures: instruction fetches skip the memory map's
+  lookup, the 2D engines composite each line with less work, and VRAM reads no longer divide.
+- Mario Kart DS, Metroid Prime Hunters and the first Phoenix Wright: Ace Attorney are checked
+  (a race, first-person play, the first trial by touch); see `docs/COMPAT.md`.
+- Settings that games save to the DS firmware (such as Nintendo Wi-Fi Connection settings) are
+  kept between sessions, in `firmware.bin` beside Pear's settings file (desktop).
+
 ## v0.2.0 — 2026-10-08
 
 3D accuracy (milestone M8). The 3D picture now has the hardware's per-frame effects, each checked

@@ -64,6 +64,11 @@ pub fn game_title(rom: &Path) -> String {
 /// A loaded game and everything that runs it.
 pub struct Session {
     pub console: Console,
+    /// Where the firmware FLASH is kept between sessions (`<config dir>/pear/firmware.bin`; one
+    /// for every game, as a DS has one), or None (tests).
+    pub firmware_path: Option<PathBuf>,
+    /// The firmware changed and is not yet written to `firmware_path`.
+    pub firmware_dirty: bool,
     pub rom: PathBuf,
     pub game: String,
     pub saves: SaveManager,
@@ -102,8 +107,13 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn new(rom: &Path, audio_mode: AudioMode, device: Option<&str>, volume: u8) -> Result<Self> {
-        let mut console = Console::open(rom)?;
+    pub fn new(rom: &Path, audio_mode: AudioMode, device: Option<&str>, volume: u8, firmware_path: Option<PathBuf>) -> Result<Self> {
+        let firmware = firmware_path.as_deref().and_then(|p| std::fs::read(p).ok());
+        let kept = firmware.is_some();
+        let mut console = Console::open_with_firmware(rom, firmware)?;
+        if kept && let Some(p) = &firmware_path {
+            println!("firmware: {}", p.display());
+        }
         let game = match game_title(rom) {
             t if t.is_empty() => console.nds.sys.cart.header.title.clone(),
             t => t,
@@ -136,6 +146,8 @@ impl Session {
         let now = Instant::now();
         Ok(Session {
             console,
+            firmware_path,
+            firmware_dirty: false,
             rom: rom.to_path_buf(),
             game,
             saves,
@@ -190,6 +202,7 @@ impl Session {
         }
         self.samples.clear();
         self.saves.poll(&mut Machine::new(&mut self.console));
+        self.firmware_dirty |= self.console.firmware_written();
         if self.frames.is_multiple_of(self.autosave_frames.max(1)) {
             self.flush_save();
         }
@@ -220,6 +233,26 @@ impl Session {
             }
             Ok(false) => {}
             Err(e) => eprintln!("save failed: {e:#}"),
+        }
+        self.flush_firmware();
+    }
+
+    /// Write the firmware FLASH to `firmware_path` if a game changed it (through a temporary
+    /// file, so an interrupted write never leaves half an image).
+    fn flush_firmware(&mut self) {
+        let Some(path) = self.firmware_path.as_ref().filter(|_| self.firmware_dirty) else { return };
+        let tmp = path.with_extension("bin.tmp");
+        let r = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| std::fs::write(&tmp, self.console.firmware()))
+            .and_then(|_| std::fs::rename(&tmp, path));
+        match r {
+            Ok(()) => {
+                self.firmware_dirty = false;
+                println!("firmware written: {}", path.display());
+            }
+            Err(e) => eprintln!("firmware write failed: {e}"),
         }
     }
 
@@ -648,7 +681,8 @@ impl App {
     /// Boot `rom` and switch to the game window. `offer_resume`: a plain start (not one that
     /// loads a slot straight away) picks up where the last session quit, per Settings › Resume.
     pub fn start_game(&mut self, rom: &Path, offer_resume: bool) -> Result<()> {
-        let mut s = Session::new(rom, self.settings.audio, self.settings.audio_device.as_deref(), self.settings.volume)?;
+        let firmware = self.settings_path.as_deref().and_then(Path::parent).map(|d| d.join("firmware.bin"));
+        let mut s = Session::new(rom, self.settings.audio, self.settings.audio_device.as_deref(), self.settings.volume, firmware)?;
         s.autosave_frames = self.settings.autosave_frames;
         s.run_ahead = self.settings.run_ahead;
         s.set_rewind_seconds(self.settings.rewind_seconds);
@@ -1336,7 +1370,7 @@ mod tests {
     }
 
     fn session(rom: &Path) -> Session {
-        Session::new(rom, AudioMode::Off, None, 10).unwrap()
+        Session::new(rom, AudioMode::Off, None, 10, None).unwrap()
     }
 
     fn rom_in(tag: &str) -> (PathBuf, PathBuf) {
@@ -1344,6 +1378,30 @@ mod tests {
         let rom = dir.join("Loop (World).nds");
         std::fs::write(&rom, test_rom()).unwrap();
         (dir, rom)
+    }
+
+    #[test]
+    fn firmware_writes_are_kept_for_the_next_session() {
+        let (dir, rom) = rom_in("firmware");
+        let path = dir.join("firmware.bin");
+        let new = |p: &Path| Session::new(&rom, AudioMode::Off, None, 10, Some(p.to_path_buf())).unwrap();
+        let mut s = new(&path);
+        s.step();
+        s.flush_save();
+        assert!(!path.exists(), "nothing written while the game leaves the FLASH alone");
+        // a game writes an access point byte over SPI
+        s.console.nds.sys.firmware[0x3_FA40] = 0x5A;
+        s.console.nds.sys.spi.firmware_written = true;
+        s.step();
+        s.flush_save();
+        assert_eq!(std::fs::read(&path).unwrap()[0x3_FA40], 0x5A);
+        let mut again = new(&path);
+        assert_eq!(again.console.firmware()[0x3_FA40], 0x5A, "the next session boots with it");
+        again.reset();
+        assert_eq!(again.console.firmware()[0x3_FA40], 0x5A, "a power cycle keeps it");
+        // a file that is not a firmware image is ignored: the default one boots
+        std::fs::write(&path, [1u8; 16]).unwrap();
+        assert_eq!(new(&path).console.firmware(), session(&rom).console.firmware());
     }
 
     #[test]

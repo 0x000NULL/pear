@@ -70,6 +70,10 @@ pub struct Spi {
     tsc: Tsc,
     /// The pen: Some((x, y)) in bottom-screen pixels when the screen is touched.
     pub touch: Option<(u8, u8)>,
+    /// The firmware FLASH was programmed or erased since the host last took this flag (a host
+    /// keeps the image across sessions). Not part of a save state.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    pub firmware_written: bool,
 }
 
 impl Default for Spi {
@@ -83,6 +87,7 @@ impl Default for Spi {
             power: PowerMan { index: None, regs: [0x0D, 0, 0, 0] },
             tsc: Tsc::default(),
             touch: None,
+            firmware_written: false,
         }
     }
 }
@@ -205,6 +210,7 @@ impl Spi {
                             for b in fw.iter_mut().skip(start).take(len) {
                                 *b = 0xFF;
                             }
+                            self.firmware_written = true;
                             f.wel = false;
                             FlashCmd::Done
                         }
@@ -226,6 +232,7 @@ impl Spi {
                 // Within the page: the address wraps at the 256-byte boundary.
                 let a = (f.addr % size) as usize;
                 fw[a] = if f.cmd == FlashCmd::Write { out } else { fw[a] & out };
+                self.firmware_written = true;
                 f.addr = (f.addr & !0xFF) | (f.addr.wrapping_add(1) & 0xFF);
                 0xFF
             }
@@ -324,11 +331,13 @@ mod tests {
         };
         cmd(&mut s, &mut fw, &[0x0A, 0, 0, 0x10, 0x55]);
         assert_eq!(fw[0x10], 0xFF);
+        assert!(!s.firmware_written, "a refused write leaves the FLASH as it was");
         cmd(&mut s, &mut fw, &[0x06]);
         cmd(&mut s, &mut fw, &[0x05, 0]);
         assert_eq!(s.data, 2);
         cmd(&mut s, &mut fw, &[0x0A, 0, 0, 0x10, 0x55]);
         assert_eq!(fw[0x10], 0x55);
+        assert!(s.firmware_written, "the host sees the FLASH changed");
         cmd(&mut s, &mut fw, &[0x05, 0]);
         assert_eq!(s.data, 0, "WEL clears after a write");
     }

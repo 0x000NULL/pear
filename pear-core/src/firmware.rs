@@ -157,10 +157,67 @@ pub fn build(s: &UserSettings) -> Vec<u8> {
     f
 }
 
+/// The current user settings area's offset: of the two areas with a valid CRC, the newer by
+/// their update counts (GBATEK "DS Firmware User Settings": the count at 70h, modulo 80h, and the
+/// newer area's is one more). With one valid area, that one; with none, area 1 (as `build`
+/// makes it the newer).
+pub fn newest_user_settings(fw: &[u8]) -> usize {
+    let area = |n: usize| USER_SETTINGS + n * 0x100;
+    let rd = |o: usize| u16::from_le_bytes([fw[o], fw[o + 1]]);
+    let valid = |n: usize| {
+        let b = area(n);
+        fw.len() >= b + 0x74 && rd(b + 0x72) == crc16(0xFFFF, &fw[b..b + 0x70])
+    };
+    match (valid(0), valid(1)) {
+        (true, true) => {
+            let (c0, c1) = (rd(area(0) + 0x70), rd(area(1) + 0x70));
+            if c0.wrapping_sub(c1) & 0x7F == 1 { area(0) } else { area(1) }
+        }
+        (true, false) => area(0),
+        _ => area(1),
+    }
+}
+
+/// Whether `img` can stand in for the synthesized firmware: a whole 256K FLASH with at least
+/// one valid user settings area. (A host restoring a kept image checks this first.)
+pub fn usable(img: &[u8]) -> bool {
+    img.len() == FIRMWARE_SIZE && (0..2).any(|n| {
+        let b = USER_SETTINGS + n * 0x100;
+        u16::from_le_bytes([img[b + 0x72], img[b + 0x73]]) == crc16(0xFFFF, &img[b..b + 0x70])
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cart::header::rd16;
+
+    #[test]
+    fn newest_user_settings_by_count_and_crc() {
+        let mut f = build(&UserSettings::default());
+        let (a0, a1) = (USER_SETTINGS, USER_SETTINGS + 0x100);
+        assert_eq!(newest_user_settings(&f), a1, "build makes area 1 the newer");
+        assert!(usable(&f));
+        // area 0 rewritten with count 2 (one more than area 1's): it is the newer
+        put16(&mut f, a0 + 0x70, 2);
+        let crc = crc16(0xFFFF, &f[a0..a0 + 0x70]);
+        put16(&mut f, a0 + 0x72, crc);
+        assert_eq!(newest_user_settings(&f), a0);
+        // the counts wrap at 80h: area 1 at 0, area 0 at 7Fh, so area 1 is the newer
+        put16(&mut f, a0 + 0x70, 0x7F);
+        let crc = crc16(0xFFFF, &f[a0..a0 + 0x70]);
+        put16(&mut f, a0 + 0x72, crc);
+        put16(&mut f, a1 + 0x70, 0);
+        let crc = crc16(0xFFFF, &f[a1..a1 + 0x70]);
+        put16(&mut f, a1 + 0x72, crc);
+        assert_eq!(newest_user_settings(&f), a1);
+        // a bad CRC drops an area; with neither valid the image is not usable
+        f[a1 + 0x72] ^= 1;
+        assert_eq!(newest_user_settings(&f), a0);
+        f[a0 + 0x72] ^= 1;
+        assert!(!usable(&f));
+        assert!(!usable(&f[..0x1000]));
+    }
 
     #[test]
     fn user_settings_have_valid_crcs_and_newest_area() {

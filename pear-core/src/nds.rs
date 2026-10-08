@@ -54,11 +54,23 @@ impl Nds {
     }
 
     pub fn with_settings(rom: Vec<u8>, settings: &UserSettings) -> Result<Nds, CartError> {
+        Self::with_image(rom, firmware::build(settings))
+    }
+
+    /// Boot with a firmware image a host kept from an earlier session (what the games wrote to
+    /// the FLASH, such as Wi-Fi Connection settings). An image that is not
+    /// [`firmware::usable`] is replaced by the default one.
+    pub fn with_firmware(rom: Vec<u8>, image: Vec<u8>) -> Result<Nds, CartError> {
+        let image = if firmware::usable(&image) { image } else { firmware::build(&UserSettings::default()) };
+        Self::with_image(rom, image)
+    }
+
+    fn with_image(rom: Vec<u8>, image: Vec<u8>) -> Result<Nds, CartError> {
         let cart = Cart::load(rom)?;
         let mut nds = Nds {
             arm9: Cpu::with_arch(Arch::V5TE),
             arm7: Cpu::with_arch(Arch::V4T),
-            sys: System::new(cart, firmware::build(settings)),
+            sys: System::new(cart, image),
             top: vec![0; SCREEN_W * SCREEN_H],
             bottom: vec![0; SCREEN_W * SCREEN_H],
             frame: 0,

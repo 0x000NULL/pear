@@ -64,9 +64,28 @@ impl Console {
 
     /// Loads a cartridge image (.nds, or a .zip holding one) and powers on.
     pub fn open(rom: &Path) -> Result<Console> {
+        Self::open_with_firmware(rom, None)
+    }
+
+    /// As [`Console::open`], with a firmware image kept from an earlier session (an unusable
+    /// one is replaced by the default; see `Nds::with_firmware`).
+    pub fn open_with_firmware(rom: &Path, firmware: Option<Vec<u8>>) -> Result<Console> {
         let data = pear_test::load_rom(rom)?;
-        let nds = Nds::new(data).map_err(|e| anyhow::anyhow!("{e:?}")).with_context(|| format!("{}", rom.display()))?;
+        let nds = match firmware {
+            Some(fw) => Nds::with_firmware(data, fw),
+            None => Nds::new(data),
+        };
+        let nds = nds.map_err(|e| anyhow::anyhow!("{e:?}")).with_context(|| format!("{}", rom.display()))?;
         Ok(Console::new(nds))
+    }
+
+    /// The firmware FLASH changed since the last call (a game saved settings to it).
+    pub fn firmware_written(&mut self) -> bool {
+        std::mem::take(&mut self.nds.sys.spi.firmware_written)
+    }
+
+    pub fn firmware(&self) -> &[u8] {
+        &self.nds.sys.firmware
     }
 
     pub fn run_frame(&mut self) {
@@ -117,10 +136,10 @@ impl Console {
         self.nds.sys.rtc.base = local_unix - secs;
     }
 
-    /// Power cycle: a fresh machine from the same image; the save chip (contents and size) and
-    /// the host inputs stay.
+    /// Power cycle: a fresh machine from the same image; the save chip (contents and size), the
+    /// firmware FLASH and the host inputs stay.
     pub fn reset(&mut self) {
-        let Ok(mut nds) = Nds::new(self.nds.sys.cart.rom.clone()) else { return };
+        let Ok(mut nds) = Nds::with_firmware(self.nds.sys.cart.rom.clone(), self.nds.sys.firmware.clone()) else { return };
         let mut backup = std::mem::take(&mut self.nds.sys.cartbus.backup);
         backup.deselect();
         nds.sys.cartbus.backup = backup;
