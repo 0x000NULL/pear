@@ -113,14 +113,16 @@ fn floor_i32(x: f64) -> i32 {
     }
 }
 
+/// A row's span (`span`): left and right crossings, pixel range, crossed edges.
+type Span = (f64, f64, i32, i32, (usize, f64), (usize, f64));
+
 /// Row `y` of a convex polygon: the left and right edge crossings at the row's centre (x, and
 /// the crossed edge with its parameter) and the pixel range [x0, x1) whose centres lie in
 /// [left, right), clipped to the screen; None when the row is not crossed. That is a "small"
 /// polygon (GBATEK "Polygon Size"), its lower and right edges excluded. A `full` one also gets
 /// its bottom vertex's row, crossed on the vertex line itself, and the pixel each sloped right
 /// edge passes through (vertical right edges stay excluded); see `full_size`.
-#[allow(clippy::type_complexity)]
-fn span(v: &[Vertex], y: i32, full: bool) -> Option<(f64, f64, i32, i32, (usize, f64), (usize, f64))> {
+fn span(v: &[Vertex], y: i32, full: bool) -> Option<Span> {
     let bottom = full && v.iter().map(|v| v.y).max() == Some(y);
     let yc = if bottom { y as f64 } else { y as f64 + 0.5 };
     let mut left: Option<(f64, (usize, f64))> = None;
@@ -273,30 +275,64 @@ const ATTR_MARKED: u32 = 1 << 24;
 /// bottom are its flat edges there, never row crossings; a full-size polygon's bottom row and
 /// the pixels round its corners lie beyond it). `orient` is the sign of the polygon's winding.
 /// The model is this function, `aa_reach` and `aa_marked_coverage`: swap them to change it.
+/// The fill evaluates it a row at a time, through `AaRow`.
+#[cfg(test)]
 fn aa_coverage(v: &[Vertex], bounds: [usize; 2], shape: &AaShape, px: f64, py: f64) -> u32 {
-    let edge = |i: usize| (&v[i], &v[(i + 1) % v.len()]);
-    let mut cov = 1.0f64;
-    // an edge on the screen's right or bottom border is where clipping cut the polygon, not one
-    // of its edges: it is not anti-aliased (the top and left borders cover their pixels anyway)
-    let (right, bottom) = (W as i32 - 1, H as i32 - 1);
-    for (a, b) in bounds.map(edge) {
-        let (dx, dy) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
-        let l1 = dx.abs() + dy.abs();
-        if l1 == 0.0 || (a.x >= right && b.x >= right) {
-            continue;
+    AaRow::new(v, bounds, shape, py).coverage(px)
+}
+
+/// `aa_coverage` along one row (pixel centre y `py`): the terms that do not depend on x worked
+/// out once. The arithmetic is the same, operation for operation, so the result is identical.
+struct AaRow {
+    /// Per bounding edge: whether it counts, dx * (py - a.y), dy, a.x, |dx| + |dy|.
+    edges: [(bool, f64, f64, f64, f64); 2],
+    orient: f64,
+    /// The least of 1 and the bounding box's top and bottom terms.
+    cov_y: f64,
+    x0: f64,
+    /// The bounding box's right side, when it is not the screen's border.
+    x1: Option<f64>,
+}
+
+impl AaRow {
+    fn new(v: &[Vertex], bounds: [usize; 2], shape: &AaShape, py: f64) -> AaRow {
+        // an edge on the screen's right or bottom border is where clipping cut the polygon, not
+        // one of its edges: it is not anti-aliased (the top and left borders cover their pixels
+        // anyway)
+        let (right, bottom) = (W as i32 - 1, H as i32 - 1);
+        let edges = bounds.map(|i| {
+            let (a, b) = (&v[i], &v[(i + 1) % v.len()]);
+            let (dx, dy) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
+            let l1 = dx.abs() + dy.abs();
+            let on = !(l1 == 0.0 || (a.x >= right && b.x >= right));
+            (on, dx * (py - a.y as f64), dy, a.x as f64, l1)
+        });
+        let [x0, x1, y0, y1] = shape.bbox;
+        // min is exact, so taking these first gives the same least
+        let mut cov_y = 1.0f64.min(0.5 + (py - y0));
+        if y1 < bottom as f64 {
+            cov_y = cov_y.min(0.5 + (y1 - py));
         }
-        let inside = (dx * (py - a.y as f64) - dy * (px - a.x as f64)) * shape.orient / l1;
-        cov = cov.min(0.5 + inside);
+        AaRow { edges, orient: shape.orient, cov_y, x0, x1: (x1 < right as f64).then_some(x1) }
     }
-    let [x0, x1, y0, y1] = shape.bbox;
-    cov = cov.min(0.5 + (px - x0)).min(0.5 + (py - y0));
-    if x1 < right as f64 {
-        cov = cov.min(0.5 + (x1 - px));
+
+    #[inline]
+    fn coverage(&self, px: f64) -> u32 {
+        let mut cov = self.cov_y;
+        for &(on, k, dy, ax, l1) in &self.edges {
+            if on {
+                // the signed distance inside: cross(B - A, P - A) * orient / l1
+                let inside = (k - dy * (px - ax)) * self.orient / l1;
+                cov = cov.min(0.5 + inside);
+            }
+        }
+        cov = cov.min(0.5 + (px - self.x0));
+        if let Some(x1) = self.x1 {
+            cov = cov.min(0.5 + (x1 - px));
+        }
+        // round_63 is `round()` exactly, without x86_64's library call (the value is at most 31)
+        round_63(cov.clamp(0.0, 1.0) * 31.0)
     }
-    if y1 < bottom as f64 {
-        cov = cov.min(0.5 + (y1 - py));
-    }
-    (cov.clamp(0.0, 1.0) * 31.0).round() as u32
 }
 
 /// An edge-marked pixel's coverage while anti-aliasing is on. GBATEK: anti-aliasing is not
@@ -643,19 +679,25 @@ impl<'a> Renderer<'a> {
         }
         let mut covered = 0;
         let shape = if ctx.aa { AaShape::new(v) } else { AaShape { orient: 1.0, bbox: [0.0; 4] } };
+        let outlined = ctx.edge_mark || ctx.aa;
+        // each row's span, and (for the outline) the rows above and below it, computed once
+        let mut prev = if outlined { span(v, ymin - 1, ctx.full) } else { None };
+        let mut cur = span(v, ymin, ctx.full);
         for y in ymin..ymax {
-            let Some((xl, xr, x0, x1, il, ir)) = span(v, y, ctx.full) else { continue };
+            let next = if outlined || y + 1 < ymax { span(v, y + 1, ctx.full) } else { None };
+            let (up, here) = (prev, cur);
+            (prev, cur) = (here, next);
+            let Some((xl, xr, x0, x1, il, ir)) = here else { continue };
             let lerp = |(i, t): (usize, f64)| Interp::lerp(&ia[i], &ia[(i + 1) % v.len()], t);
             let (al, ar) = (lerp(il), lerp(ir));
             let d = Interp::diff(&al, &ar);
             let row = (y as usize - self.y0) * W;
             // the outline: a span's ends, and pixels the row above or below does not cover
-            let near = |y: i32| span(v, y, ctx.full).map_or((0, 0), |s| (s.2, s.3));
-            let outlined = ctx.edge_mark || ctx.aa;
-            let (above, below) = if outlined { (near(y - 1), near(y + 1)) } else { ((0, 0), (0, 0)) };
+            let near = |s: Option<Span>| s.map_or((0, 0), |s| (s.2, s.3));
+            let (above, below) = if outlined { (near(up), near(next)) } else { ((0, 0), (0, 0)) };
             // anti-aliasing: every pixel the coverage model reaches past each end, so that
             // polygons sharing an edge both visit its pixels (the one behind fills `below`)
-            let bounds = [il.0, ir.0];
+            let aa_row = ctx.aa.then(|| AaRow::new(v, [il.0, ir.0], &shape, y as f64 + 0.5));
             let (xa, xb) = if ctx.aa {
                 let reach = |i: usize| aa_reach(&v[i], &v[(i + 1) % v.len()]);
                 let xa = (xl - reach(il.0) - 0.5).ceil() as i32;
@@ -682,7 +724,10 @@ impl<'a> Renderer<'a> {
                 }
                 let outline = outlined
                     && (x <= x0 || x >= x1 - 1 || !(above.0..above.1).contains(&x) || !(below.0..below.1).contains(&x));
-                let cov = if ctx.aa && outline { aa_coverage(v, bounds, &shape, x as f64 + 0.5, y as f64 + 0.5) } else { 31 };
+                let cov = match &aa_row {
+                    Some(r) if outline => r.coverage(x as f64 + 0.5),
+                    _ => 31,
+                };
                 // an uncovered pixel matters only as the colour behind an anti-aliased edge
                 // (`pixel`), so where there is none it is skipped before any sampling
                 if cov == 0 && ctx.mode != 3 && self.attr[row + x as usize] & ATTR_AA == 0 {
