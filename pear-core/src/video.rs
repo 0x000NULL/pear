@@ -453,16 +453,25 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
     let effect = (bldcnt >> 6) & 3;
     let backdrop = v.bg_pal(0) as u32 | OPAQUE;
 
-    // The BGs on this line in drawing order: by priority, then by number.
-    let mut by_prio = [[0usize; 4]; 4];
-    let mut count = [0usize; 4];
-    for n in 0..4 {
-        if bgs[n].is_some() {
-            let p = (v.reg(8 + 2 * n as u32) & 3) as usize;
-            by_prio[p][count[p]] = n;
-            count[p] += 1;
+    // The layers on this line in drawing order: for each priority, the OBJs at that priority,
+    // then the BGs at it by number. (layer id 0-3 BG / 4 OBJ, priority)
+    let mut order = [(0u8, 0u8); 8];
+    let mut len = 0;
+    for p in 0..4u8 {
+        if dispcnt & 0x1000 != 0 {
+            order[len] = (4, p);
+            len += 1;
+        }
+        for n in 0..4 {
+            if bgs[n].is_some() && (v.reg(8 + 2 * n as u32) & 3) as u8 == p {
+                order[len] = (n as u8, p);
+                len += 1;
+            }
         }
     }
+    let order = &order[..len];
+    const NONE: Line = [0; W];
+    let lines: [&Line; 4] = std::array::from_fn(|n| bgs[n].as_ref().unwrap_or(&NONE));
 
     let mut out = [0u32; W];
     for x in 0..W {
@@ -479,41 +488,29 @@ fn graphics_line(v: &View, e: &mut Engine, line: usize) -> Line {
             winout & 0x3F
         };
 
-        // The two top-most layers: (colour, layer id 0-3 BG / 4 OBJ / 5 backdrop).
-        let mut first: Option<(u32, u8)> = None;
-        let mut second: Option<(u32, u8)> = None;
-        // true once both are found
-        let mut push = |c: u32, id: u8| {
-            if first.is_none() {
-                first = Some((c, id));
-                false
-            } else {
-                if second.is_none() {
-                    second = Some((c, id));
-                }
-                true
-            }
-        };
-        let mut both = false;
-        for p in 0..4usize {
-            if ctl & 0x10 != 0 && objs.color[x] & OPAQUE != 0 && objs.prio[x] as usize == p {
-                both |= push(objs.color[x], 4);
-            }
-            for &n in &by_prio[p][..count[p]] {
-                if ctl & (1 << n) == 0 {
+        // The two top-most layers: (colour, layer id 0-3 BG / 4 OBJ / 5 backdrop), the backdrop
+        // behind everything.
+        let mut top = [(backdrop, 5u8); 2];
+        let mut found = 0;
+        for &(id, p) in order {
+            let c = if id == 4 {
+                if objs.prio[x] != p {
                     continue;
                 }
-                if let Some(l) = &bgs[n]
-                    && l[x] & OPAQUE != 0
-                {
-                    both |= push(l[x], n as u8);
-                }
+                objs.color[x]
+            } else {
+                lines[id as usize][x]
+            };
+            if ctl & (1 << id) == 0 || c & OPAQUE == 0 {
+                continue;
             }
-            if both {
+            top[found] = (c, id);
+            found += 1;
+            if found == 2 {
                 break;
             }
         }
-        push(backdrop, 5);
+        let (first, second) = (Some(top[0]), (found > 0).then_some(top[1]));
         let (c1, id1) = first.unwrap();
         let target1 = bldcnt & (1 << id1) != 0;
         let second_target = second.is_some_and(|(_, id2)| bldcnt & (0x100 << id2) != 0);

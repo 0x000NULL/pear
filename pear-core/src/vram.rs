@@ -223,7 +223,9 @@ impl Vram {
     #[inline(always)]
     fn locate(&self, region: Region, offset: usize, mut f: impl FnMut(usize)) {
         let table = &self.tables[Self::index(region)];
-        let pi = (offset / PAGE) % table.len();
+        // a page past the region wraps; inside it (nearly always), no division
+        let pi = offset / PAGE;
+        let pi = if pi < table.len() { pi } else { pi % table.len() };
         let p = table[pi];
         let within = offset % PAGE;
         if let Some(d) = p.direct {
