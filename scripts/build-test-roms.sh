@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build Pear's own test ROMs (tests/roms/*, MIT) with BlocksDS v1.24.0 at /opt/wonderful: inside
 # the image in scripts/blocksds-image.txt (fetch-tests.ps1, through Docker), or after
-# scripts/install-blocksds.sh (CI, which has no Docker). Both give byte-identical ROMs.
+# scripts/install-blocksds.sh. Both give byte-identical ROMs. CI uses the image: the rolling package
+# host no longer serves every pinned package.
 #   sh scripts/build-test-roms.sh <tests dir>
 # Outputs <tests dir>/built/*.nds.
 set -eu

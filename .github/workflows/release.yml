@@ -124,10 +124,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update && sudo apt-get install -y make curl xz-utils
-          sudo sh scripts/install-blocksds.sh "$RUNNER_TEMP/blocksds-v1.24.0"
+          # built in the pinned image (scripts/blocksds-image.txt), as fetch-tests.ps1 does
           T="$(mktemp -d)"
-          sh scripts/build-test-roms.sh "$T"
+          docker run --rm -v "$PWD:/pear" -v "$T:/tests" "$(head -n1 scripts/blocksds-image.txt)" sh /pear/scripts/build-test-roms.sh /tests
           cp "$T/built/hello.nds" assets/hello.nds
           cp "$T/built/NOTICE.txt" assets/hello.nds.NOTICE.txt
           cp "$T/built/LICENSE.txt" assets/hello.nds.LICENSE.txt

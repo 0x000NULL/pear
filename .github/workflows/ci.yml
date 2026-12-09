@@ -42,17 +42,12 @@ jobs:
           pin https://github.com/Atem2069/armwrestler-fixed.git de92073daac1838c0f01339f285e312b4865a4c6 "$T/armwrestler"
           pin https://github.com/RockPolish/rockwrestler.git b0067a06cddb9bbc9c46ecf0c60a2d572594e581 "$T/rockwrestler"
           sh scripts/fetch-sst-head.sh "$T"
-      - name: Cache BlocksDS
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/blocksds-v1.24.0
-          key: blocksds-${{ hashFiles('scripts/blocksds-packages.txt') }}
       - name: BlocksDS v1.24.0 and Pear's own test ROMs (tests/roms)
-        # The pinned packages (scripts/blocksds-packages.txt, SHA-256 checked) unpack once and are
-        # reused while the pins hold; /opt/wonderful becomes a link to them, hence sudo.
+        # Built in the pinned image (scripts/blocksds-image.txt), as fetch-tests.ps1 does: the
+        # rolling package host no longer serves every package in scripts/blocksds-packages.txt.
         run: |
-          sudo sh scripts/install-blocksds.sh "$RUNNER_TEMP/blocksds-v1.24.0"
-          sh scripts/build-test-roms.sh "$RUNNER_TEMP/pear-tests"
+          mkdir -p "$RUNNER_TEMP/pear-tests"
+          docker run --rm -v "$PWD:/pear" -v "$RUNNER_TEMP/pear-tests:/tests" "$(head -n1 scripts/blocksds-image.txt)" sh /pear/scripts/build-test-roms.sh /tests
       - name: cargo test
         env:
           PEAR_TESTS_DIR: ${{ runner.temp }}/pear-tests
