@@ -5,7 +5,8 @@ documentation; it needs only a cartridge image (no BIOS, no firmware).
 
 **Status:** v0.1.0. 2D games, sound, saves and touch work; 3D renders recognizably, without
 edge marking, fog or anti-aliasing yet. `QUICKSTART.md` covers running it, `CHANGELOG.md` what
-changed, `docs/COMPAT.md` every game and test checked, and `PROGRESS.md` the work in progress.
+changed, `docs/COMPAT.md` every game and test checked, and `CONTRIBUTING.md` building,
+testing and the project's rules.
 
 ```
 pear "Some Game (USA).nds"                 # play
@@ -15,4 +16,6 @@ pear --bench 1200 game.nds                 # speed, in one line
 
 Building from source: `cargo build --release -p pear-frontend` (the binary is `pear`).
 
-MIT licensed. Nintendo DS is a trademark of Nintendo; Pear is not affiliated with Nintendo.
+MIT licensed (see `LICENSE`). The Fruit Basket and Pear names, marks and icons are not covered by
+the MIT License; see `NOTICE`. Nintendo DS is a trademark of Nintendo; Pear is not affiliated
+with Nintendo.

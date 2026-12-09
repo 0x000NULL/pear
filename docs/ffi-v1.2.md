@@ -100,7 +100,7 @@ and the frame waits for it before returning. The core is still driven from one t
 On Apple platforms the core asks for QoS user-interactive on those render threads itself
 (`pthread_set_qos_class_self_np`); **the app's emulation thread must do the same** (as the
 desktop frontend does), or the frame can stall on an efficiency core. On the A18 Pro this
-threaded 3D brings NSMB 1-1's p99 frame from 16.65 ms to 13.13 ms (PROGRESS, P1).
+threaded 3D brings NSMB 1-1's p99 frame from 16.65 ms to 13.13 ms (P1).
 
 **DeSmuME `.dsv` import: not done.** IOS asked for `.dsv` saves to restore by stripping the
 emulator's footer. The only acceptable source is a documented description of the file format;

@@ -3,7 +3,7 @@
 # the PNGs are not committed (game art), PEAR_COMPAT_RECORD=1 writes them to target/compat/.
 # The first four entries are the interim exit titles (2026-10-07), kept as extra
 # entries now that the planned titles (at the end) are here. First checkpoints reviewed (contact sheet,
-# a74c643). Deeper checkpoints (frames 1450-1800) reviewed at 0168823.
+# 92c7415). Deeper checkpoints (frames 1450-1800) reviewed at 0168823.
 # `pending` marks a shot that pins a frame known to be incomplete: it is an expected re-pin at
 # that milestone, whose exit re-reviews the PNG.
 
@@ -53,7 +53,7 @@ shot = [
 
 # The planned titles (2026-10-07). Justice for All stands in for the first Phoenix
 # Wright (not in the set): same engine, the next game. Reviewed
-# (contact sheet, 958a38c); every shot is a settled frame (no fade or typewriter mid-way).
+# (contact sheet, 35e6a0a); every shot is a settled frame (no fade or typewriter mid-way).
 
 [[title]]
 name = "jfa"
@@ -207,7 +207,7 @@ shot = [
 
 # The dumps added on 2026-10-08 (M9): the planned two 3D exits, Mario Kart DS and
 # Metroid Prime Hunters, and the first Phoenix Wright beside JFA. Reviewed
-# (contact sheets, 3c382a7). The PW1 dialogue shots are settled frames; the MKDS race and MPH
+# (contact sheets, ca5abdb). The PW1 dialogue shots are settled frames; the MKDS race and MPH
 # play shots cannot be (the game moves every frame), so a timing change moves them.
 
 [[title]]
@@ -264,7 +264,7 @@ shot = [
 ]
 
 # Saves across a reboot for the M9 titles (as jfa-save): reviewed (contact
-# sheet saves.png, daf5211). The MPH shots are moving frames (the title's background cycles).
+# sheet saves.png, 7a7e08b). The MPH shots are moving frames (the title's background cycles).
 
 [[title]]
 name = "mkds-save"

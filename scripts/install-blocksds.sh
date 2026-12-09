@@ -2,8 +2,8 @@
 # Install the pinned BlocksDS toolchain (scripts/blocksds-packages.txt) without Docker or
 # wf-pacman, for CI. The packages unpack into CACHE_DIR, which is reused while the pin list is
 # unchanged, and /opt/wonderful becomes a link to it (the Wonderful binaries load
-# /opt/wonderful/lib/ld-musl-x86_64.so.1, so that path is fixed). Needs root (CI's runner
-# container is root) and curl, sha256sum, tar, xz.
+# /opt/wonderful/lib/ld-musl-x86_64.so.1, so that path is fixed). Needs root (CI runs it
+# with sudo) and curl, sha256sum, tar, xz.
 #   sh scripts/install-blocksds.sh <cache dir>
 # Then build with: sh scripts/build-test-roms.sh <tests dir>
 set -eu

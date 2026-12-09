@@ -1,0 +1,33 @@
+Pear
+Copyright (c) 2026 Ethan Aldrich
+
+The source code in this repository is licensed under the MIT License (see LICENSE).
+
+Names and marks
+---------------
+The names "Fruit Basket" and "Pear" and the other fruit names of the Fruit Basket emulators,
+their marks and sprites, the application icons, and the artwork in docs/branding/ (and the copies
+of that artwork elsewhere in this repository) are not licensed under the MIT License. You may
+refer to the project by name. A build you distribute from modified source must use a different
+name and icon, and must not suggest that it is the official project. Nintendo DS is a trademark
+of Nintendo; Pear is not affiliated with Nintendo.
+
+Fonts
+-----
+The player draws its interface with Archivo, Source Serif 4 and IBM Plex Mono, which come with
+the basket-ui crate (https://github.com/0x000NULL/fruit-basket). They are licensed under the SIL
+Open Font License 1.1; their licence texts are in that repository's basket-ui/assets/fonts/.
+
+Test ROMs
+---------
+The sources of Pear's own test ROMs (tests/roms/) are MIT (tests/roms/LICENSE). A ROM built from
+them with BlocksDS (scripts/build-test-roms.sh), such as the hello.nds attached to each release,
+also contains third-party code: libnds and its FatFs (Zlib / BSD-like), Maxmod (ISC), the crts
+(MPL-2.0), picolibc (BSD/MIT-like) and libgcc (GPL-3.0 with the GCC Runtime Library Exception).
+tests/roms/NOTICE gives their notices and must ship with any built ROM.
+
+Test data
+---------
+Third-party test data (armwrestler-fixed, rockwrestler, the SingleStepTests ARM7TDMI data) is
+downloaded by scripts/fetch-tests.ps1 and by CI at pinned versions and is never committed; each
+is under its own author's licence. Commercial games are never committed.

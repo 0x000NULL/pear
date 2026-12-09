@@ -1,0 +1,68 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test + test ROMs
+    # GitHub-hosted only: this repository is public and never uses self-hosted runners.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries (ALSA, udev) for the frontend; make, curl, xz for BlocksDS
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev make curl xz-utils
+      - name: Cache the test data
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pear-tests
+          key: pear-tests-${{ hashFiles('scripts/fetch-sst-head.sh', 'scripts/sst-pin.txt', '.github/workflows/ci.yml') }}
+      - name: Test ROMs (armwrestler-fixed, rockwrestler) and the ARM7TDMI SingleStepTests heads
+        # Same pinned commits as scripts/fetch-tests.ps1. The SST set (~1.9 GB) is range-fetched:
+        # the first 600000 bytes of each file, enough for 1000 tests (the script fails on a short read).
+        shell: bash
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/pear-tests"
+          pin() { [ -d "$3/.git" ] || { git init -q "$3" && git -C "$3" remote add origin "$1" && git -C "$3" fetch -q --depth 1 origin "$2" && git -C "$3" checkout -q --detach FETCH_HEAD; }; }
+          mkdir -p "$T"
+          pin https://github.com/Atem2069/armwrestler-fixed.git de92073daac1838c0f01339f285e312b4865a4c6 "$T/armwrestler"
+          pin https://github.com/RockPolish/rockwrestler.git b0067a06cddb9bbc9c46ecf0c60a2d572594e581 "$T/rockwrestler"
+          sh scripts/fetch-sst-head.sh "$T"
+      - name: Cache BlocksDS
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blocksds-v1.24.0
+          key: blocksds-${{ hashFiles('scripts/blocksds-packages.txt') }}
+      - name: BlocksDS v1.24.0 and Pear's own test ROMs (tests/roms)
+        # The pinned packages (scripts/blocksds-packages.txt, SHA-256 checked) unpack once and are
+        # reused while the pins hold; /opt/wonderful becomes a link to them, hence sudo.
+        run: |
+          sudo sh scripts/install-blocksds.sh "$RUNNER_TEMP/blocksds-v1.24.0"
+          sh scripts/build-test-roms.sh "$RUNNER_TEMP/pear-tests"
+      - name: cargo test
+        env:
+          PEAR_TESTS_DIR: ${{ runner.temp }}/pear-tests
+          PEAR_TESTS_REQUIRED: "1"
+        run: cargo test --workspace --locked
+      - name: pear-ffi for iOS (device and simulator)
+        # CORE-ABI: the rlib the Fruit Basket iOS app links must build for both.
+        run: |
+          cargo build --locked -p pear-ffi --target aarch64-apple-ios
+          cargo build --locked -p pear-ffi --target aarch64-apple-ios-sim
+      - name: pear-ffi for Android (check)
+        # Keeps the rlib the Android app links buildable; a check needs no NDK linker.
+        run: cargo check --locked -p pear-ffi --target aarch64-linux-android

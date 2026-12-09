@@ -12,7 +12,7 @@ Graphics mode draws text BGs only, a whole frame at VBlank (the 2D engines are M
 
 **Summary (2026-10-07, M3 exit):** both 2D engines complete (BG modes 0-6, OBJs, windows,
 effects, mosaic, master brightness, capture), checked by Pear's own `bg2d`, `obj2d`, `fx2d`,
-`capture` and `cart` ROMs: 63 reviewed screenshot goldens in `tests/golden.toml`. The brief's
+`capture` and `cart` ROMs: 63 reviewed screenshot goldens in `tests/golden.toml`. The planned
 titles render correctly in 2D (see Titles): Phoenix Wright: Justice for All (standing in for
 the first Phoenix Wright) into Episode 1, Pokémon Diamond's title and new-game menus, NSMB's
 menus, Layton's title. 3D is M7: frames that need it are pinned `pending`.
@@ -357,7 +357,7 @@ contact sheets of them were reviewed. Every pinned frame is a settled one (no fa
 typewriter mid-way) where the game has one, so a harmless timing change does not move it; the
 Mario Kart DS race and Metroid Prime Hunters play shots are moving frames.
 
-### The brief's titles
+### The planned titles
 
 Four of the planned six arrived on 2026-10-07. The first Phoenix
 Wright: Ace Attorney was not in the set, so **Justice for All stands in for it** at the Phoenix
@@ -366,11 +366,11 @@ three followed on 2026-10-08: Mario Kart DS and Metroid Prime Hunters (the M7/M8
 M9) and the first Phoenix Wright (a light checkpoint beside JFA's). All three are decrypted
 dumps (`DecryptedDestroyed`, header CRC ok) and boot.
 
-Each title has its own section under "Per game (M9)" below, the stand-ins after the brief's.
+Each title has its own section under "Per game (M9)" below, the stand-ins after the planned titles.
 
 ### Saves (M5)
 
-Each brief title's save chip is written by the game, the console is switched off, and a fresh
+Each planned title's save chip is written by the game, the console is switched off, and a fresh
 boot gets the chip's contents back the way the frontend restores a `.sav` (`reboot_at` in
 tests/compat.toml; frame numbers keep counting across the reboot).
 
@@ -431,12 +431,12 @@ firmware FLASH between sessions (`firmware.bin`, M9 step 4); the mobile apps boo
 firmware each session (a post-v1.0 candidate).
 
 The stand-ins are the interim exit titles (2026-10-07) used before the planned
-titles arrived, kept as extra entries; their first checkpoints were reviewed at a74c643, the
+titles arrived, kept as extra entries; their first checkpoints were reviewed at 92c7415, the
 deeper ones at 0168823.
 
 ### Phoenix Wright: Ace Attorney: Justice for All (USA)
 
-A2GE, sha1 51ee2dde4adbd112e17780b4e5c8637ce5383418. **In-game.** The brief's Phoenix Wright
+A2GE, sha1 51ee2dde4adbd112e17780b4e5c8637ce5383418. **In-game.** The planned Phoenix Wright
 exits (M3, M4 touch, M5 saves) were met on it while the first game was missing.
 - `jfa` (`jfa.toml`): the title (600; it takes a touch only on its lower half, (128,150)), then
   Episode 1's opening dream: dialogue boxes, the translucent text window, sprite and BG art
@@ -501,7 +501,7 @@ A2DE, sha1 a22713711b5cd58dfbafc9688dadea66c59888ce. **In-game.**
   (2250), the World 1 map in 3D (4100), the start of 1-1 (5040), walking right to the first
   Goomba (5190).
 - Save chip: 2-byte address (a 64K image). Persists (M5).
-- Speed: NSMB 1-1 is the heaviest bench row on the A18 Pro (PROGRESS).
+- Speed: NSMB 1-1 is the heaviest bench row on the A18 Pro.
 
 ### Professor Layton and the Curious Village (USA, Australia)
 
@@ -514,7 +514,7 @@ A5FE, sha1 dd2841e98b0301831c617e401d8400f7adc394b0. **In-game.**
 
 ### Mario Kart DS (USA, Australia) (En,Fr,De,Es,It)
 
-AMCE, sha1 691e00d9a5dd80b04f80cc7559503e8b06848785. **In-game.** The brief's M7/M8 3D exit,
+AMCE, sha1 691e00d9a5dd80b04f80cc7559503e8b06848785. **In-game.** The planned M7/M8 3D exit,
 supplied 2026-10-08 and checked in M9.
 - `mkds-race` (`mkds-race.toml`): the menu (600; on a first run the firmware nickname "Pear" is
   confirmed and no emblem made), Grand Prix, 50cc, character select with the 3D turntable
@@ -533,7 +533,7 @@ supplied 2026-10-08 and checked in M9.
 
 ### Metroid Prime Hunters (USA, Australia)
 
-AMHE, sha1 90164d1ac127ee5f9815ea4ae7de798c7b5fc629. **In-game.** The brief's M7/M8 3D exit,
+AMHE, sha1 90164d1ac127ee5f9815ea4ae7de798c7b5fc629. **In-game.** The planned M7/M8 3D exit,
 supplied 2026-10-08 and checked in M9.
 - `mph-play` (`mph-play.toml`): the title (2100), START and taps through the attract video to
   "touch to start" (2500), Adventure Mode, file A created and opened, the briefing skipped, the

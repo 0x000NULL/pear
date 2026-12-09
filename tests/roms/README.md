@@ -6,7 +6,7 @@ BlocksDS's CC0 `rom_arm9` makefile), built by `scripts/build-test-roms.sh` into
 
 - locally, `scripts/fetch-tests.ps1` runs it in the image named in `scripts/blocksds-image.txt`;
 - CI has no Docker, so `scripts/install-blocksds.sh` unpacks the same toolchain from the pinned,
-  checksummed packages in `scripts/blocksds-packages.txt` (cached in the runner's work volume).
+  checksummed packages in `scripts/blocksds-packages.txt` (cached between CI runs).
 
 Both routes give byte-identical ROMs.
 
