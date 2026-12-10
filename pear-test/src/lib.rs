@@ -39,7 +39,7 @@ pub fn load_rom(path: &Path) -> anyhow::Result<Vec<u8>> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(data))?;
         for i in 0..zip.len() {
             let mut f = zip.by_index(i)?;
-            if f.name().to_ascii_lowercase().ends_with(".nds") {
+            if f.name()?.to_ascii_lowercase().ends_with(".nds") {
                 let mut out = Vec::new();
                 std::io::Read::read_to_end(&mut f, &mut out)?;
                 return Ok(out);
