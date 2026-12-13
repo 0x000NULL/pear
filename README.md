@@ -1,6 +1,6 @@
 # Pear
 
-Pear is a Nintendo DS emulator for Windows, macOS and Linux, part of Fruit Basket: 14 console emulators and one launcher; no BIOS or firmware needed.
+Pear is a Nintendo DS emulator for Windows, macOS and Linux, part of Fruit Basket: 15 console emulators and one launcher; no BIOS or firmware needed.
 
 <img src="docs/media/hero.gif" alt="Pear running New Super Mario Bros." width="320">
 
