@@ -8,14 +8,14 @@ Pear is a Nintendo DS emulator for Windows, macOS and Linux, part of Fruit Baske
 
 Or download Pear alone: https://projects.ethanaldrich.net/fruit-basket/pear/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/pear/compat.txt.html
 
-A Nintendo DS emulator, Fruit Basket No. 10. Written from scratch in Rust from public
-documentation; it needs only a cartridge image (no BIOS, no firmware).
+Pear is Fruit Basket No. 10. It's a Nintendo DS emulator written from scratch in Rust, from public documentation.
+All it needs is a cartridge image. There's no BIOS and no firmware.
 
-**Status:** v1.0.0. 2D games, sound, saves and touch work, and the 3D has edge marking, fog
-and anti-aliasing. Of 11 DS titles checked, 8 reach gameplay, Mario Kart DS among them.
-`QUICKSTART.md` covers running it, `CHANGELOG.md` what
-changed, `docs/COMPAT.md` every game and test checked, and `CONTRIBUTING.md` building,
-testing and the project's rules.
+It's at v1.0.0. 2D games, sound, saves and touch work, and the 3D has edge marking, fog and anti-aliasing. Of 11 DS
+titles checked, 8 reach gameplay, and Mario Kart DS is one of them.
+
+`QUICKSTART.md` covers running it and `CHANGELOG.md` has what changed. `docs/COMPAT.md` has every game and test that
+was checked, and `CONTRIBUTING.md` has building, testing and the project's rules.
 
 ```
 pear "Some Game (USA).nds"                 # play
