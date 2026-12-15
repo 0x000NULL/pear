@@ -3,30 +3,31 @@
 Pear is a from-scratch Nintendo DS emulator in Rust, Fruit Basket No. 10. Its siblings are
 Strawberry (GBA), Olive (Game Boy), Crabapple (NES), Mulberry (SNES, the closest template),
 Pomegranate and Grenadine (PS2). The interpreter is also the mobile engine (iOS forbids a JIT),
-and there is no DSi support. `docs/COMPAT.md` lists every test ROM and title with its result;
-`docs/CLEAN-ROOM.md` records the sources and exposures.
+and there is no DSi support. `docs/COMPAT.md` lists every test ROM and title with its result,
+and `docs/CLEAN-ROOM.md` records the sources and exposures.
 
 ## Ground rules
 
-- **Clean room.** GBATEK, the ARM ARM / TRMs and test ROM sources only. melonDS, DeSmuME, NooDS
-  and SkyEmu are off-limits (no source, no diffs); see `docs/CLEAN-ROOM.md`. A contribution
-  derived from another emulator's code cannot be accepted. A GBATEK text copy may be kept in
-  `tools/ref/` (gitignored; fetch it from problemkaputt.de/gbatek.htm).
-- **Cartridge images only (`.nds`, or a `.zip` holding one). No BIOS or firmware dumps.** Direct
-  boot (`pear-core/src/boot.rs`), HLE BIOS, synthesized firmware (`firmware.rs`). KEY1-encrypted
-  secure areas are refused.
-- **Strawberry is never modified.** `pear-arm` is Pear's own copy of its CPU.
-- **Gates are gates.** A milestone is done only when its gate passes headless via `cargo test`.
-  Never weaken, skip or special-case a test. Goldens are pinned only after reviewing the PNG.
-- **No per-game hacks** without a documented justification in COMPAT.md.
-- **ROMs are never committed.** `PEAR_TESTS_DIR` (test ROMs, `scripts/fetch-tests.ps1`),
-  `PEAR_ROMS` (your own cartridge dumps: read only, never write files beside them; tests skip
-  when it is unset). See `.env.example`.
-- **Branding.** Read `docs/branding/README.txt` before any UI, README, icon, window title or
-  about screen, and apply it exactly. The names and marks are not MIT-licensed (see `NOTICE`).
-- **Built test ROMs carry third-party code** (BlocksDS's libraries): `tests/roms/NOTICE` ships
+- Pear is clean-room. It's written from GBATEK, the ARM ARM / TRMs and test ROM sources only.
+  melonDS, DeSmuME, NooDS and SkyEmu are off-limits (no source, no diffs). See
+  `docs/CLEAN-ROOM.md`. I can't accept a contribution that's derived from another emulator's
+  code. A GBATEK text copy may be kept in `tools/ref/` (gitignored; fetch it from
+  problemkaputt.de/gbatek.htm).
+- Cartridge images only (`.nds`, or a `.zip` holding one), and no BIOS or firmware dumps. Pear
+  uses direct boot (`pear-core/src/boot.rs`), an HLE BIOS and synthesized firmware
+  (`firmware.rs`). KEY1-encrypted secure areas are refused.
+- Strawberry is never modified. `pear-arm` is Pear's own copy of its CPU.
+- A milestone is done only when its gate passes headless via `cargo test`. Don't weaken, skip or
+  special-case a test. Goldens are pinned only after reviewing the PNG.
+- No per-game hacks without a documented justification in COMPAT.md.
+- ROMs are never committed. Their paths are `PEAR_TESTS_DIR` (test ROMs,
+  `scripts/fetch-tests.ps1`) and `PEAR_ROMS` (your own cartridge dumps: read only, never write
+  files beside them; tests skip when it is unset). See `.env.example`.
+- Read `docs/branding/README.txt` before any UI, README, icon, window title or about screen, and
+  apply it exactly. The names and marks are not MIT-licensed (see `NOTICE`).
+- Built test ROMs carry third-party code (BlocksDS's libraries), so `tests/roms/NOTICE` ships
   with any built ROM (`tests/roms/README.md`).
-- **Commits** are signed. Regressions block.
+- Commits are signed. A change that causes a regression doesn't go in.
 
 ## Layout
 
@@ -119,10 +120,10 @@ build the test ROMs the way CI does.
 
 ## Shared docs
 
-The fruit-basket repository's `docs/` (ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING, DEPS): read them
+Read the fruit-basket repository's `docs/` (ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING, DEPS)
 before a re-pin, a release or a new launcher flag. The frontend uses basket-ui/basket-app/
-basket-build at tag v0.5.0 (never edited from here). CORE-ABI lives in the fruit-basket-ios
-repository's `docs/CORE-ABI.md`; Pear's v1.2 additions (stacked 256x384 RGBA framebuffer,
+basket-build at tag v0.5.0 (never edited from here). CORE-ABI is in the fruit-basket-ios
+repository's `docs/CORE-ABI.md`. Pear's v1.2 additions (stacked 256x384 RGBA framebuffer,
 `fb_pear_screens`, `fb_pear_set_touch`, `fb_pear_set_lid`, abi_minor 2) are in
 `docs/ffi-v1.2.md`, and any change to them is a new CORE-ABI revision agreed with the apps.
 

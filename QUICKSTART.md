@@ -2,20 +2,20 @@
 
 Pear is a Nintendo DS emulator, Fruit Basket No. 10. It has its own library, a pause panel,
 save-state slots, rewind, fast-forward and resume where you left off. It plays cartridge images
-(`.nds`, or a `.zip` holding one). No BIOS or firmware files are needed: Pear boots the cartridge
-directly and makes its own firmware settings.
+(`.nds`, or a `.zip` holding one). You don't need BIOS or firmware files, because Pear boots the
+cartridge directly and makes its own firmware settings.
 
 ## Run it
 
-- **Windows**: unzip, then double-click `pear.exe` or run it from a terminal.
-- **macOS** (x64 and arm64): run `tar xzf pear-*.tar.gz`, then `./pear`.
+- Windows: unzip, then double-click `pear.exe` or run it from a terminal.
+- macOS (x64 and arm64): run `tar xzf pear-*.tar.gz`, then `./pear`.
   - The binary isn't notarised, so the first launch may need *System Settings › Privacy &
     Security › Open Anyway*.
-- **Linux**: run `tar xzf pear-*.tar.gz`, then `./pear`. It needs ALSA (`libasound2`) and an X11
-  or XWayland display.
+- Linux: run `tar xzf pear-*.tar.gz`, then `./pear`. It needs ALSA (`libasound2`) and an X11 or
+  XWayland display.
 
-With no arguments the **library** opens. Add your game folder in *Settings › System*, or give it
-on the command line:
+If you run it with no arguments, the library opens. Add your game folder in *Settings › System*,
+or give it on the command line:
 
 ```
 pear --library "D:\Games\DS"
@@ -50,7 +50,7 @@ screenshot.
 ## Files
 
 Battery saves are `<game>.sav` beside the game. Save states are `<game>.s<N>.state` with a
-picture beside each; slot 9 is the resume point.
+picture next to each. Slot 9 is the resume point.
 
 ## What runs
 
