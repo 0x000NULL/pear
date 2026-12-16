@@ -1,4 +1,4 @@
-# Clean-room record
+# Sources
 
 Pear is written from documentation and test-ROM sources only. It never copies emulator source,
 and it embeds no BIOS or firmware: the machine is direct-booted, the BIOS is high-level emulated,

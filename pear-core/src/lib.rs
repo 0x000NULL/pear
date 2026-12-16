@@ -2,7 +2,7 @@
 //!
 //! Cartridge images only: the machine is direct-booted (`boot`), the BIOS is high-level emulated
 //! and the firmware is synthesized (`firmware`). Sources are GBATEK, the ARM ARM and test ROM
-//! sources; see docs/CLEAN-ROOM.md.
+//! sources; see docs/SOURCES.md.
 
 pub mod bios;
 pub mod boot;

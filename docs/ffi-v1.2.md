@@ -106,7 +106,7 @@ threaded 3D brings NSMB 1-1's p99 frame from 16.65 ms to 13.13 ms (P1).
 emulator's footer. The only acceptable source is a documented description of the file format;
 the descriptions found (fileinfo.com, docs.fileformat.com) say only that a `.dsv` is a raw save
 plus a DeSmuME-specific footer, with no layout or length. Without a clean source, Pear does not
-parse it (CLEAN-ROOM.md). A `.dsv` restores as `FB_ERR_ARG` (not a standard size), and the game
+parse it (SOURCES.md). A `.dsv` restores as `FB_ERR_ARG` (not a standard size), and the game
 boots without it.
 
 Later extras: mic, Guitar Grip and the GBA slot are not in v1.2. Rumble, if Pear ever adds it,

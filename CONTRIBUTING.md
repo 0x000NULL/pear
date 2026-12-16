@@ -4,13 +4,13 @@ Pear is a from-scratch Nintendo DS emulator in Rust, Fruit Basket No. 10. Its si
 Strawberry (GBA), Olive (Game Boy), Crabapple (NES), Mulberry (SNES, the closest template),
 Pomegranate and Grenadine (PS2). The interpreter is also the mobile engine (iOS forbids a JIT),
 and there is no DSi support. `docs/COMPAT.md` lists every test ROM and title with its result,
-and `docs/CLEAN-ROOM.md` records the sources and exposures.
+and `docs/SOURCES.md` records the sources and exposures.
 
 ## Ground rules
 
-- Pear is clean-room. It's written from GBATEK, the ARM ARM / TRMs and test ROM sources only.
+- Pear is written from GBATEK, the ARM ARM / TRMs and test ROM sources only.
   melonDS, DeSmuME, NooDS and SkyEmu are off-limits (no source, no diffs). See
-  `docs/CLEAN-ROOM.md`. I can't accept a contribution that's derived from another emulator's
+  `docs/SOURCES.md`. I can't accept a contribution that's derived from another emulator's
   code. A GBATEK text copy may be kept in `tools/ref/` (gitignored; fetch it from
   problemkaputt.de/gbatek.htm).
 - Cartridge images only (`.nds`, or a `.zip` holding one), and no BIOS or firmware dumps. Pear
