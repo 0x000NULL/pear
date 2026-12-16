@@ -4,6 +4,10 @@ Pear is written from documentation and test-ROM sources only. It never copies em
 and it embeds no BIOS or firmware: the machine is direct-booted, the BIOS is high-level emulated,
 and the firmware image is synthesized (`pear-core/src/firmware.rs`).
 
+Most of the code is written by an AI coding agent. The lists below are the rules it worked
+under: what it could open and what it could not. They cover what was read while the code was
+written. What a model saw in training can't be checked the same way.
+
 This file records every source Pear uses, every known exposure to emulator source, and who may
 then touch the affected code.
 

@@ -25,6 +25,15 @@ pear --bench 1200 game.nds                 # speed, in one line
 
 Building from source: `cargo build --release -p pear-frontend` (the binary is `pear`).
 
+## How it's built
+
+Most of this code is written by an AI coding agent. I set the rules it works under and the
+documents it can use. I write some of the code myself and review the rest. I test the builds by
+hand and decide what ships. `docs/SOURCES.md` lists what it's written from, and
+`docs/COMPAT.md` lists what was tested.
+
+## Licence
+
 MIT licensed (see `LICENSE`). The Fruit Basket and Pear names, marks and icons are not covered by
 the MIT License. See `NOTICE`. Nintendo DS is a trademark of Nintendo. Pear is not affiliated
 with Nintendo.
