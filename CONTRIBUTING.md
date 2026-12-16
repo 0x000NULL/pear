@@ -2,30 +2,30 @@
 
 Pear is a from-scratch Nintendo DS emulator in Rust, Fruit Basket No. 10. Its siblings are
 Strawberry (GBA), Olive (Game Boy), Crabapple (NES), Mulberry (SNES, the closest template),
-Pomegranate and Grenadine (PS2). The interpreter is also the mobile engine (iOS forbids a JIT),
-and there is no DSi support. `docs/COMPAT.md` lists every test ROM and title with its result,
-and `docs/SOURCES.md` records the sources and exposures.
+Pomegranate and Grenadine (PS2). The interpreter is also the mobile engine (iOS forbids a JIT).
+There is no DSi support. `docs/COMPAT.md` lists every test ROM and title with its result.
+`docs/SOURCES.md` records the sources and exposures.
 
 ## Ground rules
 
 - Pear is written from GBATEK, the ARM ARM / TRMs and test ROM sources only.
   melonDS, DeSmuME, NooDS and SkyEmu are off-limits (no source, no diffs). See
   `docs/SOURCES.md`. I can't accept a contribution that's derived from another emulator's
-  code. A GBATEK text copy may be kept in `tools/ref/` (gitignored; fetch it from
-  problemkaputt.de/gbatek.htm).
-- Cartridge images only (`.nds`, or a `.zip` holding one), and no BIOS or firmware dumps. Pear
+  code. You may keep a GBATEK text copy in `tools/ref/` (gitignored). Fetch it from
+  problemkaputt.de/gbatek.htm.
+- Cartridge images only (`.nds`, or a `.zip` holding one). No BIOS or firmware dumps. Pear
   uses direct boot (`pear-core/src/boot.rs`), an HLE BIOS and synthesized firmware
   (`firmware.rs`). KEY1-encrypted secure areas are refused.
 - Strawberry is never modified. `pear-arm` is Pear's own copy of its CPU.
 - A milestone is done only when its gate passes headless via `cargo test`. Don't weaken, skip or
   special-case a test. Goldens are pinned only after reviewing the PNG.
 - No per-game hacks without a documented justification in COMPAT.md.
-- ROMs are never committed. Their paths are `PEAR_TESTS_DIR` (test ROMs,
-  `scripts/fetch-tests.ps1`) and `PEAR_ROMS` (your own cartridge dumps: read only, never write
-  files beside them; tests skip when it is unset). See `.env.example`.
-- Read `docs/branding/README.txt` before any UI, README, icon, window title or about screen, and
-  apply it exactly. The names and marks are not MIT-licensed (see `NOTICE`).
-- Built test ROMs carry third-party code (BlocksDS's libraries), so `tests/roms/NOTICE` ships
+- ROMs are never committed. `PEAR_TESTS_DIR` holds the test ROMs (`scripts/fetch-tests.ps1`).
+  `PEAR_ROMS` points at your own cartridge dumps. They're read only, so never write files beside
+  them. Tests skip when it is unset. See `.env.example`.
+- Read `docs/branding/README.txt` and apply it exactly. Do this before any UI, README, icon,
+  window title or about screen. The names and marks are not MIT-licensed (see `NOTICE`).
+- Built test ROMs carry third-party code (BlocksDS's libraries). So `tests/roms/NOTICE` ships
   with any built ROM (`tests/roms/README.md`).
 - Commits are signed. A change that causes a regression doesn't go in.
 
@@ -115,28 +115,32 @@ $env:PEAR_COMPAT_RECORD = "1"   # with the line above: shots to target/compat/ f
 
 `PEAR_TESTS_REQUIRED=1` turns the "PEAR_TESTS_DIR unset" skip into a failure (CI sets it). Linux
 builds need the ALSA and udev headers (`libasound2-dev libudev-dev`). On Linux without Docker,
-`sudo sh scripts/install-blocksds.sh <dir>` then `sh scripts/build-test-roms.sh tools/tests`
-build the test ROMs the way CI does.
+run `sudo sh scripts/install-blocksds.sh <dir>`, then `sh scripts/build-test-roms.sh tools/tests`.
+That builds the test ROMs the way CI does.
 
 ## Shared docs
 
-Read the fruit-basket repository's `docs/` (ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING, DEPS)
-before a re-pin, a release or a new launcher flag. The frontend uses basket-ui/basket-app/
-basket-build at tag v0.5.0 (never edited from here). CORE-ABI is in the fruit-basket-ios
-repository's `docs/CORE-ABI.md`. Pear's v1.2 additions (stacked 256x384 RGBA framebuffer,
-`fb_pear_screens`, `fb_pear_set_touch`, `fb_pear_set_lid`, abi_minor 2) are in
-`docs/ffi-v1.2.md`, and any change to them is a new CORE-ABI revision agreed with the apps.
+Read the fruit-basket repository's `docs/` before a re-pin, a release or a new launcher flag.
+Those are ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING and DEPS. The frontend uses basket-ui/basket-app/
+basket-build at tag v0.5.0. They're never edited from here. CORE-ABI is in the fruit-basket-ios
+repository's `docs/CORE-ABI.md`. Pear's v1.2 additions are in `docs/ffi-v1.2.md`: the stacked
+256x384 RGBA framebuffer, `fb_pear_screens`, `fb_pear_set_touch`, `fb_pear_set_lid` and
+abi_minor 2. Any change to them is a new CORE-ABI revision agreed with the apps.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on GitHub-hosted runners on every push to main and every pull
-request. It fetches the test ROMs at pinned commits and the ARM7TDMI SingleStepTests file heads,
-installs BlocksDS v1.24.0 from the pinned packages (both cached between runs) and builds
-tests/roms, runs `cargo test --workspace` with `PEAR_TESTS_REQUIRED=1`, builds pear-ffi for
-aarch64-apple-ios(-sim) and checks it for aarch64-linux-android.
+request. It:
 
-`.github/workflows/release.yml` runs on `v*` tags and on workflow_dispatch: unit tests, then
-`--profile dist` packages for windows-x64 (zip), linux-x64, macos-x64 and macos-arm64 (tar.gz)
-with README, LICENSE, NOTICE, QUICKSTART and CHANGELOG. Only a tag publishes the GitHub release
-(with a `.sha256` per package, the golden `hello.nds` with its NOTICE and LICENSE, and the tag's
-CHANGELOG section); a manual run leaves the packages as workflow artifacts.
+- fetches the test ROMs at pinned commits and the ARM7TDMI SingleStepTests file heads
+- installs BlocksDS v1.24.0 from the pinned packages (both cached between runs) and builds
+  tests/roms
+- runs `cargo test --workspace` with `PEAR_TESTS_REQUIRED=1`
+- builds pear-ffi for aarch64-apple-ios(-sim) and checks it for aarch64-linux-android
+
+`.github/workflows/release.yml` runs on `v*` tags and on workflow_dispatch. It runs the unit tests,
+then builds `--profile dist` packages for windows-x64 (zip), linux-x64, macos-x64 and macos-arm64
+(tar.gz). Each has README, LICENSE, NOTICE, QUICKSTART and CHANGELOG. Only a tag publishes the
+GitHub release. The release has a `.sha256` per package, the golden `hello.nds` with its NOTICE
+and LICENSE, and the tag's CHANGELOG section. A manual run leaves the packages as workflow
+artifacts.

@@ -1,6 +1,6 @@
 # Pear
 
-Pear is a Nintendo DS emulator for Windows, macOS and Linux, part of Fruit Basket: 15 console emulators and one launcher; no BIOS or firmware needed.
+Pear is a Nintendo DS emulator for Windows, macOS and Linux. It's part of Fruit Basket, 15 console emulators and one launcher. No BIOS or firmware needed.
 
 <img src="docs/media/hero.gif" alt="Pear running New Super Mario Bros." width="320">
 
@@ -8,14 +8,14 @@ Pear is a Nintendo DS emulator for Windows, macOS and Linux, part of Fruit Baske
 
 Or download Pear alone: https://projects.ethanaldrich.net/fruit-basket/pear/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/pear/compat.txt.html
 
-Pear is Fruit Basket No. 10. It's a Nintendo DS emulator written from scratch in Rust, from public documentation.
+Pear is Fruit Basket No. 10. It's a Nintendo DS emulator in Rust. It's written from scratch from public documentation.
 All it needs is a cartridge image. There's no BIOS and no firmware.
 
-It's at v1.0.0. 2D games, sound, saves and touch work, and the 3D has edge marking, fog and anti-aliasing. Of 11 DS
-titles checked, 8 reach gameplay, and Mario Kart DS is one of them.
+It's at v1.0.0. 2D games, sound, saves and touch work. The 3D has edge marking, fog and anti-aliasing. Of 11 DS
+titles checked, 8 reach gameplay. Mario Kart DS is one of them.
 
-`QUICKSTART.md` covers running it and `CHANGELOG.md` has what changed. `docs/COMPAT.md` has every game and test that
-was checked, and `CONTRIBUTING.md` has building, testing and the project's rules.
+`QUICKSTART.md` covers running it. `CHANGELOG.md` has what changed. `docs/COMPAT.md` has every game and test that
+was checked. `CONTRIBUTING.md` has building, testing and the project's rules.
 
 ```
 pear "Some Game (USA).nds"                 # play
@@ -26,5 +26,5 @@ pear --bench 1200 game.nds                 # speed, in one line
 Building from source: `cargo build --release -p pear-frontend` (the binary is `pear`).
 
 MIT licensed (see `LICENSE`). The Fruit Basket and Pear names, marks and icons are not covered by
-the MIT License; see `NOTICE`. Nintendo DS is a trademark of Nintendo; Pear is not affiliated
+the MIT License. See `NOTICE`. Nintendo DS is a trademark of Nintendo. Pear is not affiliated
 with Nintendo.
